@@ -105,6 +105,23 @@ INSIGHTS_DB = os.environ.get("REELFORGE_INSIGHTS_DB") or os.path.join(
 HIGHLIGHTS_FOLDER = os.environ.get("REELFORGE_HIGHLIGHTS_FOLDER") or os.path.join(
     os.path.expanduser("~"), "Videos", "ReelForge", "Highlights")
 
+# Storage view (modules/storage): what it measures and may delete. Claude's scratchpads
+# are only measured (they may belong to a session that is still running).
+CLAUDE_TEMP_FOLDER = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Temp", "claude")
+# Never listed, never deleted: a path is protected if ANY of its parts (folders or
+# the file name) matches one of these globs (case-insensitive), or if it is inside
+# one of the protected roots.
+STORAGE_PROTECTED = ["Calibracion", "_Assets*", "_metricas", "_claves", "assets", "cookies",
+                     "presets.json", "montaje.json", "transcripcion.json"]
+STORAGE_PROTECTED_ROOTS = [CALIBRATION_FOLDER, ASSETS_FOLDER, COOKIES_FOLDER]
+# Automatic retention (the "TTL cleanup"): days after which the app's temporaries,
+# the interrupted runs (.tmp-*) and _descartados are deleted at startup and once a
+# day. Never main videos nor _extras. Empty = off (the default).
+try:
+    RETENTION_DAYS = int(os.environ.get("REELFORGE_RETENTION_DAYS") or 0) or None
+except ValueError:
+    RETENTION_DAYS = None
+
 # OPTIONAL external binaries (ncnn-vulkan: run on NVIDIA, AMD, Intel and Mac).
 # Without them the edits still work: slow motion repeats frames and small
 # sources are scaled with lanczos. Override with the full path.

@@ -30,6 +30,7 @@ from modules.montage.routes import bp as montage_bp
 from modules.studio.routes import bp as studio_bp
 from modules.motion.routes import bp as motion_bp
 from modules.pasarela.routes import bp as pasarela_bp
+from modules.storage import routes as storage_routes
 
 
 def create_app() -> Flask:
@@ -62,6 +63,13 @@ def create_app() -> Flask:
     app.register_blueprint(studio_bp)
     app.register_blueprint(motion_bp)
     app.register_blueprint(pasarela_bp)
+    app.register_blueprint(storage_routes.bp)
+
+    # Automatic retention (off unless REELFORGE_RETENTION_DAYS): started with the
+    # first request, so the debug reloader's parent process does not run it too.
+    @app.before_request
+    def _start_retention():
+        storage_routes.start_retention()
 
     @app.route("/")
     def index():

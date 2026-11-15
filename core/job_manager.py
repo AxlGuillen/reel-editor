@@ -43,6 +43,12 @@ def get_job(job_id: str) -> dict | None:
         return dict(job) if job else None
 
 
+def active_jobs() -> list[dict]:
+    """Copies of the jobs that are still pending or processing."""
+    with _lock:
+        return [dict(j) for j in _jobs.values() if j.get("status") in ("pending", "processing")]
+
+
 def update_job(job_id: str, **fields) -> None:
     """Actualiza campos arbitrarios del job (status, progress, error, ...)."""
     with _lock:

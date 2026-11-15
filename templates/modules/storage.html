@@ -1,0 +1,99 @@
+<div class="module-header">
+  <h1><svg class="icon h-icon"><use href="#i-database"/></svg> Almacenamiento</h1>
+  <p class="subtitle">
+    Cuánto ocupa cada parte de ReelForge y qué se puede borrar. Primero se arma la lista exacta
+    (nada se borra todavía); destildás lo que quieras conservar y recién ahí se borra.
+    <strong>El borrado es permanente</strong>: no pasa por la Papelera (si pasara, no liberaría espacio).
+  </p>
+</div>
+
+<div class="card mt-toolbar">
+  <div class="st-disk" id="st-disk">
+    <div class="st-disk-text" id="st-disk-text">Leyendo el disco…</div>
+    <div class="st-bar"><div class="st-bar-used" id="st-disk-bar"></div></div>
+  </div>
+  <button type="button" class="btn-secondary" id="st-reload">
+    <svg class="icon"><use href="#i-refresh"/></svg> Actualizar
+  </button>
+</div>
+
+<p id="st-loading" class="hint" style="padding:16px 0;">Midiendo las carpetas…</p>
+
+<div id="st-body" class="hidden">
+  <div class="mt-stats" id="st-areas"></div>
+
+  <div class="card">
+    <h3>Limpiar</h3>
+    <p class="hint">Cada botón arma una vista previa: la lista exacta de archivos y cuánto se libera.
+      Nunca entran los videos principales (salvo los duplicados), <code>Calibracion</code>, <code>_Assets</code>,
+      <code>_metricas</code>, los <code>montaje.json</code>/<code>transcripcion.json</code> ni lo modificado en los últimos 15 minutos.</p>
+    <div class="st-presets">
+      <button type="button" class="btn-secondary" data-preset="week">Más de 1 semana</button>
+      <button type="button" class="btn-secondary" data-preset="extras">Solo clips de _extras</button>
+      <button type="button" class="btn-secondary" data-preset="failed">Corridas fallidas y descartados</button>
+      <button type="button" class="btn-secondary" data-preset="dups">Duplicados</button>
+      <span class="st-preset-rec">
+        <button type="button" class="btn-secondary" data-preset="recordings">Grabaciones de Overwolf de más de</button>
+        <input type="number" id="st-rec-days" min="1" max="3650" value="30" aria-label="Días"> días
+      </span>
+    </div>
+  </div>
+
+  <div class="card hidden" id="st-preview">
+    <div class="mt-cal-head">
+      <h3 id="st-preview-title">Vista previa</h3>
+      <button type="button" class="btn-primary st-danger" id="st-delete" disabled>
+        <svg class="icon"><use href="#i-trash"/></svg> Borrar lo seleccionado
+      </button>
+    </div>
+    <p class="mt-cal-status" id="st-preview-total"></p>
+    <p class="hint hidden" id="st-preview-busy"></p>
+    <div class="st-select-all">
+      <label><input type="checkbox" id="st-all" checked> Todo</label>
+    </div>
+    <div id="st-groups" class="st-groups"></div>
+  </div>
+
+  <div class="card hidden" id="st-result"></div>
+
+  <div class="card">
+    <h3>Competitivo por partido</h3>
+    <table class="info-table">
+      <thead><tr><th>Día</th><th>Partido</th><th>Total</th><th>Videos</th><th>Clips de _extras</th>
+        <th>_descartados</th><th>A medias</th><th>Última modificación</th></tr></thead>
+      <tbody id="st-comp"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Edits</h3>
+    <table class="info-table">
+      <thead><tr><th>Carpeta</th><th>Total</th><th>Renders intermedios</th><th>Última modificación</th></tr></thead>
+      <tbody id="st-edits"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Grabaciones de Insights Capture</h3>
+    <p class="hint">Campeón y KDA salen de una copia de la base de Insights (nunca se escribe en ella).
+      Borrar una grabación no la saca de la lista de Insights: queda como «archivo no encontrado».</p>
+    <table class="info-table">
+      <thead><tr><th>Archivo</th><th>Campeón</th><th>KDA</th><th>Resultado</th><th>Tamaño</th><th>Fecha</th></tr></thead>
+      <tbody id="st-rec"></tbody>
+    </table>
+  </div>
+  <p class="hint" id="st-foot"></p>
+</div>
+
+<div class="lib-modal hidden" id="st-modal" role="dialog" aria-modal="true" aria-labelledby="st-modal-title">
+  <div class="lib-backdrop" data-close></div>
+  <div class="lib-dialog card st-dialog">
+    <h2 id="st-modal-title">Borrar de forma permanente</h2>
+    <p id="st-modal-text"></p>
+    <p class="hint">No pasan por la Papelera: no se pueden recuperar.</p>
+    <div class="st-modal-actions">
+      <button type="button" class="btn-secondary" data-close>Cancelar</button>
+      <button type="button" class="btn-primary st-danger" id="st-confirm">Borrar</button>
+    </div>
+  </div>
+</div>
