@@ -64,14 +64,15 @@ reel-editor/
 │   ├── tf_explained/           ← MOTOR de «La TF explicada»: expediente del feed, tramos del VOD, hojas, layout de análisis, montaje
 │   ├── research/               ← investigación de referencias (TikTok sin descargar: perfiles, vistas, menciones)
 │   ├── xcapture/               ← tuits de x.com como tarjetas PNG transparentes (CLI; el uso en los videos está por definir)
-│   └── pasarela/               ← PIPELINE: video narrado de punta a punta (banda del deck + gameplay vertical
+│   ├── pasarela/               ← PIPELINE: video narrado de punta a punta (banda del deck + gameplay vertical
 │                                 + clips), operado por Claude con JSON; highlights de Insights Capture
+│   └── storage/                ← Almacenamiento: cuánto ocupa cada área y limpieza en dos fases (no procesa video)
 │
 │   Cada módulo que procesa video tiene los mismos tres archivos:
 │       routes.py      ← Blueprint Flask con sus endpoints
 │       processor.py   ← Lógica del módulo (FFmpeg / yt-dlp / whisper)
 │       schema.py      ← Parámetros y validación del módulo
-│   assets, library y timeline son solo routes.py: no procesan nada. editing es
+│   assets, library y timeline son solo routes.py: no procesan nada; storage es routes.py + scanner.py. editing es
 │   un motor (edl, timing, effects, titles, render) que usan competitivo y anime_edit.
 │   studio tiene los tres archivos pero no encodea: su render es el de montage.
 │
@@ -85,7 +86,7 @@ reel-editor/
 ├── tests/                      ← unittest (sin pytest): python -m unittest discover -s tests -t .
 │   ├── synthetic.py            ← canciones y videos sintéticos (tempo y cortes conocidos)
 │   ├── competitivo/            ← detección de peleas (fixture real), layout, sincronía, validación, edit
-│   └── beatmap/ editing/ anime_edit/ montage/ studio/ motion/ pasarela/ (motion/pairs.json: la verdad de las 10 parejas)
+│   └── beatmap/ editing/ anime_edit/ montage/ studio/ motion/ pasarela/ storage/ (motion/pairs.json: la verdad de las 10 parejas)
 │
 ├── core/
 │   ├── ffmpeg_runner.py        ← Único lugar que ejecuta FFmpeg + helpers ffprobe
@@ -478,7 +479,7 @@ COMPETITIVO_FOLDER/<carpeta_dia>/<partido>/_extras/_descartados/    versiones an
 
 Los tres campos se limpian para Windows (`:` → ` -`; fuera `< > " / \ | ? *`, controles, puntos o espacios al final y nombres reservados). Se renderiza en una carpeta temporal dentro de `_extras` y **recién al terminar** se publica: el video anterior de ese mapa (`Mapa N.mp4` o `Mapa N - *.mp4`, con cualquier título) y su `_extras/Mapa N/` pasan a `_descartados/` con (2), (3)… si ya hay uno con ese nombre. Nunca se pisa nada, y si el job falla lo anterior queda intacto. `/resumenes` recorre día → partido (ignora `_extras` y `_descartados`) y sigue listando las carpetas de serie viejas con `dia`/`partido` en null. `/resumenes/<ruta>` valida con la ruta real que no salga de `COMPETITIVO_FOLDER` (`..`, absolutas u otra unidad → 404).
 
-Fase 1 termina en `status=done`, `finished=false`, `stage="esperando_ancla"`; fase 2 en `finished=true` con `resultado`: `carpeta` (la de clips, portada e info.json), `video` (ruta completa del resumen), `ruta` (relativa, para `/resumenes/<ruta>`), `resumen` (nombre del archivo) y `organizada`. Al terminar, `status` y `resultado` traen `portada` ("portada.jpg") e `intro: {modo_usado, duracion_s, motivo, placa_s}` (también en `info.json`); `info.json` además `intro_modo_usado`. **Como lo opera Claude:** un `/process` **por mapa** (`game_ids=<uno>`) con `modo=auto`, `intro_audio_url` (la voz de Fish Audio), `mapa`, `fase`, `equipo_*`, `logo_*`, `serie_marcador`, `carpeta_dia`, `partido` y `titulo`; poll hasta `finished=true`; el video queda en `<carpeta_dia>/<partido>/Mapa N - <titulo>.mp4` (también `GET /download/<id>` y `/portada/<id>`). Para operarlo de punta a punta: `process` con `modo=auto` → poll de `status` hasta `finished=true` (si queda en `esperando_ancla` con `aviso`, revisar el `frame` de esa partida, corregir con `anchors` y llamar `finish`). Para elegir otras peleas: tomar ids de `clips` y pasarlos en `finish`. Tiempos medidos: 3 partidas y 3 clips, fase 1 ~64 s y fase 2 ~54 s; un mapa con intro (3 clips), ~110–115 s en total. Las sesiones de la fase 1 se guardan en disco (`cache/competitivo/sessions/<job_id>.json`, con el estado de su job): después de un reinicio del server (el modo debug recarga al cambiar código) `/status`, `/finish`, `/edit` y `/frame` las recuperan solas; un render que el reinicio cortó vuelve a `esperando_ancla` con un aviso para repetir `/finish`. Los edits pausados (`review=1`) siguen viviendo en memoria. Tests: `tests/competitivo/` (fixture real de KC-C9 G1).
+Fase 1 termina en `status=done`, `finished=false`, `stage="esperando_ancla"`; fase 2 en `finished=true` con `resultado`: `carpeta` (la de clips, portada e info.json), `video` (ruta completa del resumen), `ruta` (relativa, para `/resumenes/<ruta>`), `resumen` (nombre del archivo) y `organizada`. Al terminar, `status` y `resultado` traen `portada` ("portada.jpg") e `intro: {modo_usado, duracion_s, motivo, placa_s}` (también en `info.json`); `info.json` además `intro_modo_usado`. **Como lo opera Claude:** los videos finales quedan siempre en `COMPETITIVO_FOLDER` (los publica `salida.py`) o en `EDITS_FOLDER`, nunca en el scratchpad de la sesión; al terminar, se borran del scratchpad los renders intermedios grandes (> 100 MB). Un `/process` **por mapa** (`game_ids=<uno>`) con `modo=auto`, `intro_audio_url` (la voz de Fish Audio), `mapa`, `fase`, `equipo_*`, `logo_*`, `serie_marcador`, `carpeta_dia`, `partido` y `titulo`; poll hasta `finished=true`; el video queda en `<carpeta_dia>/<partido>/Mapa N - <titulo>.mp4` (también `GET /download/<id>` y `/portada/<id>`). Para operarlo de punta a punta: `process` con `modo=auto` → poll de `status` hasta `finished=true` (si queda en `esperando_ancla` con `aviso`, revisar el `frame` de esa partida, corregir con `anchors` y llamar `finish`). Para elegir otras peleas: tomar ids de `clips` y pasarlos en `finish`. Tiempos medidos: 3 partidas y 3 clips, fase 1 ~64 s y fase 2 ~54 s; un mapa con intro (3 clips), ~110–115 s en total. Las sesiones de la fase 1 se guardan en disco (`cache/competitivo/sessions/<job_id>.json`, con el estado de su job): después de un reinicio del server (el modo debug recarga al cambiar código) `/status`, `/finish`, `/edit` y `/frame` las recuperan solas; un render que el reinicio cortó vuelve a `esperando_ancla` con un aviso para repetir `/finish`. Los edits pausados (`review=1`) siguen viviendo en memoria. Tests: `tests/competitivo/` (fixture real de KC-C9 G1).
 
 ### 11. Edits al ritmo: beatmap, editing, anime_edit, montage y el modo edit de competitivo
 
@@ -629,7 +630,7 @@ POST /api/pasarela/highlight    JSON {grabacion, antes, despues, eventos, [salid
 
 **Insights Capture:** la base (`%APPDATA%\Insights Capture\db.sqlite3`) se lee **siempre sobre una copia** (el archivo con su `-wal` y `-shm`, en una carpeta temporal que se borra) y nunca se escribe: la app la tiene abierta. Tablas: `video` (`type='recording'`), `video_game_event` (`timestamp` en segundos de la grabación; `kill`, `assist`, `death`, `victory`, `defeat`) y `video_game_info_update` (`champion`, `kills`, `deaths`, `assists`, `doubleKills`…). Ventanas `[t − antes, t + despues]`, recortadas a la grabación; las que se tocan o se enciman se unen (una doble kill es UN corte). Tom: 18 cortes, 241,4 s. El highlight suelto (`/highlight`) lee solo los cortes (`-ss`/`-t` por ventana, con NVDEC): **26 s** contra 115 s del script a mano, que pasaba la grabación entera de 29 min por `trim`.
 
-**Cómo lo opera Claude:** `GET /recordings` para elegir la partida → `POST /process` con el deck exportado (`node tools/laminas.mjs creator/<deck>`, y `--banda=arriba` si va arriba) → poll de `/status` → leer el `/report` (sobre todo `sin_colocar`, `avisos` y `alineacion`) y revisar cuadros sueltos. Tests: `tests/pasarela/` (alineado, pausas, ventanas, base de Insights sin escribir, tramos de banda, geometría y una corrida entera sobre archivos sintéticos con Whisper simulado).
+**Cómo lo opera Claude:** `GET /recordings` para elegir la partida → `POST /process` con el deck exportado (`node tools/laminas.mjs creator/<deck>`, y `--banda=arriba` si va arriba) → poll de `/status` → leer el `/report` (sobre todo `sin_colocar`, `avisos` y `alineacion`) y revisar cuadros sueltos. **El video final va siempre a `EDITS_FOLDER`** (o a la carpeta del proyecto que diga Axl), nunca se queda en el scratchpad de la sesión; al terminar el trabajo se borran del scratchpad los renders intermedios grandes (> 100 MB): una sesión llegó a dejar 11 GB. Tests: `tests/pasarela/` (alineado, pausas, ventanas, base de Insights sin escribir, tramos de banda, geometría y una corrida entera sobre archivos sintéticos con Whisper simulado).
 
 ### assets — blueprint de assets persistentes
 
@@ -680,6 +681,40 @@ Por cada tuit:
 
 En la misma carpeta deja una `galeria.html` para elegir cuáles quedan. Un tuit borrado o de una cuenta protegida da un error claro y la corrida sigue con los demás. No necesita FFmpeg.
 
+### storage — `/api/storage` (Almacenamiento, sección Sistema)
+
+Para liberar espacio desde la interfaz. Nació el 15/11/2026, cuando C: llegó a 63 GB libres: ReelForge ocupaba 113 GB en `~/Videos/ReelForge` (53 GB de `clip_XX.mp4` en `_extras`, 34 GB de partidos de más de 2 semanas, corridas `.tmp-*` cortadas, `_descartados`, renders intermedios y duplicados exactos) y Overwolf 131 GB. No procesa video: `scanner.py` (solo lectura: recorre carpetas, clasifica, agrupa y detecta duplicados) y `routes.py` (los endpoints, los tokens, el borrado, el registro y la retención).
+
+**Las áreas:**
+- **Temporales de la app:** `uploads/`, `outputs/`, `downloads/`, `cache/thumbs`, `cache/motion`, `cache/beatmaps`, `cache/pasarela/base` y `work` (bases y tramos), y las sesiones de `cache/competitivo/sessions` y `cache/studio`. Son los del checkout donde corre el servidor.
+- **Competitivo**, por día y por partido, con sus partes separadas: videos principales (`Mapa N*.mp4`, `Highlights *.mp4`, `Edit Mapa *`, el `resumen.mp4` de las carpetas de serie viejas), clips de `_extras` (**solo los videos**: portada, `info.json` y transcripciones se quedan, pesan KB y `/resumenes` los usa), `_descartados` y corridas a medias (cualquier carpeta `.*.tmp-*`, o un `.part.`).
+- **Edits**, por carpeta, con los renders intermedios marcados (carpetas `_render`, `render_N`, `tramos`, `work`, `tmp`, `edit_<id>`, `transcript_<id>`).
+- **Highlights** y las **grabaciones de Insights Capture**, con campeón, KDA y resultado leídos de una copia de su base (`pasarela/insights.recordings()`; nunca se escribe en `db.sqlite3`). Borrar una grabación no la saca de la lista de Insights.
+- **Scratchpads de Claude** (`CLAUDE_TEMP_FOLDER`, `%LOCALAPPDATA%\Temp\claude`): solo el tamaño, con un aviso. **No se borran desde la app** (pueden ser sesiones abiertas); `/preview` con `claude` → 400.
+
+**Nunca se toca** (`config.STORAGE_PROTECTED`, por nombre de cualquier parte de la ruta, sin distinguir mayúsculas, y `STORAGE_PROTECTED_ROOTS`): `Calibracion`, `_Assets*`, `_metricas`, `_claves`, `assets`, `cookies`, `presets.json`, `montaje.json` y `transcripcion.json`. Lo protegido ni se lista. Tampoco se sigue ningún symlink ni junction, y lo modificado en los últimos **15 minutos** nunca entra en una vista previa.
+
+**Dos fases:**
+- `POST /preview` (JSON): `areas` (o `area`), `older_than_days` (7 por omisión; 0–3650), `day`/`partido` (o `edit` para Edits) e `include`: `temp`, `main_videos`, `extras`, `discarded`, `tmp_runs`, `intermediates`, `highlights`, `recordings`, `duplicates`. Sin `include`, cada área usa lo suyo sin los videos principales. Devuelve la lista exacta (ruta, tamaño, fecha, tipo, grupo), el total y un `token` que vale **10 minutos**. Lo que un trabajo en curso está escribiendo queda fuera, en `busy`.
+- `POST /delete {token, [exclude]}`: borra exactamente esa lista, menos lo que la UI destildó (`exclude`). El token se usa una vez; vencido → 410, desconocido o alterado → 400, y no se borra nada. Si un trabajo pendiente o en proceso escribe en la carpeta de algún archivo → **409** (el token sigue sirviendo). «Escribe ahí» = la carpeta de cualquier ruta absoluta que lleve el job, o el partido que tiene su `.Mapa N.tmp-<job_id>`. Antes de borrar cada archivo vuelve a validar: dentro de su raíz con la ruta real (`realpath`, la misma idea que `salida.resolver`), ningún enlace ni junction entre la raíz y el archivo, no protegido, el mismo tamaño y la misma fecha que en la vista previa. Después quita las carpetas que quedaron vacías (nunca la raíz) y agrega una línea a `COMPETITIVO_FOLDER/_metricas/cleanup.jsonl` (fecha, filtros, cantidad, GB, rutas y lo que se saltó).
+- **El borrado es permanente**: la Papelera no libera espacio en C:. La UI lo dice antes de confirmar.
+
+**Duplicados exactos:** mismo tamaño (≥ 1 MB) y el mismo hash de los primeros y los últimos 4 MB, buscados en Competitivo, Edits, Highlights y grabaciones a la vez. Se queda la copia que no está en `_descartados` ni en una `.tmp-*`; entre copias del mismo nivel, la más vieja. Los duplicados pueden ser videos principales: queda la otra copia.
+
+**Retención automática** (apagada por omisión): `REELFORGE_RETENTION_DAYS` (`config.RETENTION_DAYS`). Con un valor, borra los temporales de la app, las corridas `.tmp-*` y los `_descartados` más viejos que eso, al llegar el primer pedido al servidor y después una vez al día (un hilo; el proceso padre del recargador de debug no la corre). Nunca videos principales ni `_extras`; lo que un trabajo está escribiendo se salta. También queda en `cleanup.jsonl` (`auto: true`).
+
+**UI** (`templates/modules/storage.html` + `static/js/storage.js`, con el estilo de Métricas): la barra del disco, una tarjeta por área (tamaño y por antigüedad), los presets («Más de 1 semana», «Solo clips de _extras», «Corridas fallidas y descartados», «Duplicados», «Grabaciones de Overwolf de más de N días»), la vista previa agrupada por área/día/partido con casillas (por grupo y por archivo), el modal «Vas a borrar N archivos (X GB) de forma permanente» y, al terminar, lo liberado y el disco al día. Debajo, Competitivo por partido, Edits por carpeta y las grabaciones con su campeón. «Más de 1 semana» = temporales, clips de `_extras`, `_descartados`, corridas a medias, renders intermedios y duplicados de más de 7 días (sin videos principales, Highlights ni grabaciones).
+
+```
+GET  /api/storage/summary   → {disk:{path,total,used,free}, areas:[{id,label,folders,exists,deletable,size,files,
+                                buckets:{lt7,d7_30,gt30},kinds,last_modified,groups,[note]}], kinds, retention_days, ms}
+POST /api/storage/preview   JSON {areas, older_than_days, [day, partido, edit], [include]}
+                            → {token, expires_in, count, bytes, gb, items:[{path,rel,area,kind,size,mtime,group,sub,[meta]}], busy}
+POST /api/storage/delete    JSON {token, [exclude]} → {deleted, bytes, gb, skipped:[{path,reason}], removed_dirs, disk}
+```
+
+Tests: `tests/storage/` (carpetas temporales con archivos falsos: antigüedad, protegidos, tokens, rutas fuera de la raíz y junctions, el 409, duplicados, retención).
+
 ### Endpoints (contrato común)
 
 ```
@@ -687,7 +722,7 @@ POST /api/<modulo>/process       → 202 { job_id }   (corre en thread)
 GET  /api/<modulo>/status/<id>   → { status, progress, error, [stage], [segments], [title] }
 GET  /api/<modulo>/download/<id> → archivo (mimetype correcto, as_attachment)
 ```
-`status` ∈ `pending | processing | done | error`. **Excepciones de dos fases:** `subtitles` usa `/transcribe` + `/render`; `reel_express`, `hook_reel`, `competitivo` y `anime_edit` usan `/process` + `/finish` (competitivo suma `/edit`, que abre un job nuevo). `studio` no procesa: abre sesiones (`/open`), coloca (`/place`) y guarda (`/save`); su render es el de montage. `pasarela` recibe JSON (no un form) y suma `/report`, `/recordings` y `/highlight`. Global: `POST /api/cleanup` vacía las carpetas temporales.
+`status` ∈ `pending | processing | done | error`. **Excepciones de dos fases:** `subtitles` usa `/transcribe` + `/render`; `reel_express`, `hook_reel`, `competitivo` y `anime_edit` usan `/process` + `/finish` (competitivo suma `/edit`, que abre un job nuevo). `studio` no procesa: abre sesiones (`/open`), coloca (`/place`) y guarda (`/save`); su render es el de montage. `pasarela` recibe JSON (no un form) y suma `/report`, `/recordings` y `/highlight`. `storage` no procesa: `/summary`, `/preview` y `/delete`. Global: `POST /api/cleanup` vacía las carpetas temporales.
 
 ---
 
@@ -774,6 +809,9 @@ PRESENTATIONS_URL                  # el servidor local de Presentations (env REE
 PASARELA_CACHE                     # cache/pasarela/: bases verticales por huella, transcripciones, tramos de banda, reportes
 INSIGHTS_DB                        # la base de Insights Capture, SOLO lectura y sobre una copia (env REELFORGE_INSIGHTS_DB)
 HIGHLIGHTS_FOLDER                  # los highlights sueltos, PERSISTENTE (env REELFORGE_HIGHLIGHTS_FOLDER, ~/Videos/ReelForge/Highlights)
+CLAUDE_TEMP_FOLDER                 # %LOCALAPPDATA%\Temp\claude: la vista Almacenamiento solo lo mide
+STORAGE_PROTECTED                  # lo que Almacenamiento nunca lista ni borra (por nombre); STORAGE_PROTECTED_ROOTS (carpetas)
+RETENTION_DAYS                     # retención automática de temporales, .tmp-* y _descartados (env REELFORGE_RETENTION_DAYS; vacío = apagada)
 RIFE_PATH / REALESRGAN_PATH        # binarios opcionales (env REELFORGE_RIFE / REELFORGE_REALESRGAN o el PATH)
 MAX_UPLOAD_SIZE_MB = 2000
 FFMPEG_PATH   = os.environ.get("FFMPEG_PATH")  or _resolve_ffmpeg()
@@ -793,7 +831,7 @@ En Windows `FFMPEG_PATH` puede necesitar el path completo; o setear las env vars
 
 ## app.py
 
-- Registra los 20 blueprints + `/` (index) + `POST /api/cleanup`.
+- Registra los 21 blueprints + `/` (index) + `POST /api/cleanup`.
 - **La API siempre responde JSON:** `errorhandler` para `RequestEntityTooLarge` (413), `HTTPException` y `Exception` (500) — sin esto el frontend rompía al parsear el HTML de error de Flask.
 - `SEND_FILE_MAX_AGE_DEFAULT = 0`: no cachea estáticos en dev, así el browser toma el JS/CSS recién editado.
 
@@ -803,7 +841,7 @@ En Windows `FFMPEG_PATH` puede necesitar el path completo; o setear las env vars
 
 `index.html` es un **app shell**: una **sidebar dividida en secciones** (`.nav-section`: Automático / Edits / Módulos / Tools Specific videos / Tools / Sistema) con un nav item por módulo, y un `<section class="module-view">` por módulo (parciales con `{% include %}`). `app.js` muestra una vista a la vez (busca `.nav-item`). La vista por defecto es **Reel Express**.
 
-Cada módulo trae su propio JS y usa `runJob(apiBase, formData, {onProgress, onDone, onError})` de `shared.js` (POST + polling). Los flujos de dos fases (subtitles, reel_express, hook_reel) usan un poller propio porque el status trae `segments`. `shared.js` además concentra lo compartido entre módulos: el estilo de subtítulos (`SubStyle`: llena el parcial `templates/modules/_sub_style.html`, que Subtítulos, Reel Express y Reel Frase incluyen con prefijos `sub-`/`rx-sub-`/`hk-sub-`; arma los params; recuerda el estilo en localStorage y lo sincroniza entre módulos; dibuja la muestra animada apoyada en la misma línea base que libass), el preview de la placa del HUD en canvas (`drawHudPlate`), el selector de archivos (`openFilePicker`) y la galería de la librería de clips (`openClipLibrary` / `appendClip`). Las vistas **Info**, **Historial** y **Métricas** no procesan nada: solo leen su endpoint y pintan (Métricas además lanza la calibración). El **editor de segmentos** (`SubtitleEditor` en `subtitle_editor.js`) es compartido por subtitles y reel_express. Sin librerías frontend externas (solo Vanilla JS).
+Cada módulo trae su propio JS y usa `runJob(apiBase, formData, {onProgress, onDone, onError})` de `shared.js` (POST + polling). Los flujos de dos fases (subtitles, reel_express, hook_reel) usan un poller propio porque el status trae `segments`. `shared.js` además concentra lo compartido entre módulos: el estilo de subtítulos (`SubStyle`: llena el parcial `templates/modules/_sub_style.html`, que Subtítulos, Reel Express y Reel Frase incluyen con prefijos `sub-`/`rx-sub-`/`hk-sub-`; arma los params; recuerda el estilo en localStorage y lo sincroniza entre módulos; dibuja la muestra animada apoyada en la misma línea base que libass), el preview de la placa del HUD en canvas (`drawHudPlate`), el selector de archivos (`openFilePicker`) y la galería de la librería de clips (`openClipLibrary` / `appendClip`). Las vistas **Info**, **Historial**, **Métricas** y **Almacenamiento** no procesan video: leen su endpoint y pintan (Métricas además lanza la calibración; Almacenamiento borra en dos fases). El **editor de segmentos** (`SubtitleEditor` en `subtitle_editor.js`) es compartido por subtitles y reel_express. Sin librerías frontend externas (solo Vanilla JS).
 
 ---
 
@@ -888,4 +926,3 @@ Desde el 22 de octubre de 2026 **el código nuevo se escribe en inglés**. La do
 - **downloader:** preview de título/miniatura antes de bajar, preferir H.264 para máxima compatibilidad.
 - **subtitles:** wrappers que usen la GPU del Mac (mlx-whisper / whisper.cpp) si la CPU queda corta.
 - **Endurecimiento de dependencias:** pin + hashes, `pip-audit`, venv.
-- **Limpieza automática** de temporales (TTL), en vez de solo el botón manual.
