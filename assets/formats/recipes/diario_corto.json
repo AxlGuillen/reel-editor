@@ -1,6 +1,6 @@
 {
   "id": "diario_corto",
-  "version": "1.0",
+  "version": "1.1",
   "nombre": "Diario corto",
   "motor": "diario",
   "marca": "axelsine_valo",
@@ -14,5 +14,6 @@
   "abajo": {"cam_ancho": 420, "cam_ancho_momento": 560, "cam_x": 24, "cam_y": 110, "borde": 4,
             "credito_sep": 14, "camara_grande_ancho": 1000},
   "subtitulos": {"margen_abajo": 170},
+  "zoom": {"ancho": 1000, "y": 120, "borde": 6, "picos": 2, "largo": 1.6, "separacion": 3.0},
   "musica": {"ducking_en": ["momento"], "rampa": 0.4, "vol": 0.12, "lufs": -14, "fade_in": 1.0, "fade_out": 1.5}
 }

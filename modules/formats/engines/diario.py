@@ -53,7 +53,7 @@ def card_doc(ref: dict, b: dict, rows: list[dict] | None, dia=None) -> str:
 
 
 def _bottom_filter(item: dict, recipe: dict, b: dict, canvas: dict, cred_idx: int, subs: list[tuple],
-                   gain_db: float | None, vol: float) -> str:
+                   gain_db: float | None, vol: float, zooms: list | None = None) -> str:
     """The filter graph of one bottom span (the gameplay, the camera in its frame, the
     credit, the subtitles and the audio)."""
     W, hb = canvas["ancho"], canvas["alto"] - canvas["banda"]
@@ -61,7 +61,8 @@ def _bottom_filter(item: dict, recipe: dict, b: dict, canvas: dict, cred_idx: in
     x, y, w, h = item["cam"]
     col = render.hex_ffmpeg(cards.cat_color(b, item["cat"]))
     pad = ab.get("borde", 4)
-    f = ["[0:v]fps={fps},scale=1920:1080,setsar=1,split=2[g][c]".format(fps=canvas["fps"])]
+    zooms = zooms if item.get("modo") != "camara" else None
+    f = [f"[0:v]fps={canvas['fps']},scale=1920:1080,setsar=1," + ("split=3[g][c][cz]" if zooms else "split=2[g][c]")]
     if item.get("modo") == "camara":            # talk with a black screen: the big camera is the video
         bw = ab.get("camara_grande_ancho", 1000)
         bh = int(round(bw * h / w / 2) * 2)
@@ -78,6 +79,14 @@ def _bottom_filter(item: dict, recipe: dict, b: dict, canvas: dict, cred_idx: in
         f.append(f"[gg][cam]overlay={cx}:{cy}[v0]")
         f.append(f"[v0][{cred_idx}:v]overlay={cx}:{cy + ch + 2 * pad + ab.get('credito_sep', 14)}[v1]")
     last = "v1"
+    if zooms:                                   # on the peaks of the reaction the camera jumps big (punch-in)
+        z = recipe.get("zoom", {})
+        zw, zb = z.get("ancho", 1000), z.get("borde", 6)
+        zh = int(round(zw * h / w / 2) * 2)
+        on = "+".join(f"between(t,{a:.2f},{c:.2f})" for a, c in zooms)
+        f.append(f"[cz]crop={w}:{h}:{x}:{y},scale={zw}:{zh},pad={zw + 2 * zb}:{zh + 2 * zb}:{zb}:{zb}:color={col}[camz]")
+        f.append(f"[{last}][camz]overlay=(W-w)/2:{z.get('y', 120)}:enable='{on}'[vz]")
+        last = "vz"
     margin = recipe.get("subtitulos", {}).get("margen_abajo", 170)
     for k, (a, z, _png, idx) in enumerate(subs):
         f.append(f"[{last}][{idx}:v]overlay=(W-w)/2:H-h-{margin}:enable='between(t,{a},{z})'[s{k}]")
@@ -149,7 +158,17 @@ def build(cfg: dict, recipe: dict, b: dict, steps: render.Steps, work: str) -> d
             png = cards.sub_png(b, timeline.censor(text, words), cards_dir)
             ins += ["-loop", "1", "-t", f"{d}", "-i", png]
             subs.append((a, z, png, 2 + n))
-        gain = None
+        gain, zooms = None, None
+        if it["kind"] == "momento" and it.get("zoom", True) and it.get("modo") != "camara":
+            if it.get("zooms"):
+                zooms, it["zoom_por"] = it["zooms"], "config"
+            else:
+                z = recipe.get("zoom", {})
+                db = audio.envelope(clip, it["desde"], d)
+                zooms = timeline.zoom_peaks(db, d, z.get("picos", 2), z.get("largo", 1.6), z.get("separacion", 3.0))
+                it["zoom_por"] = "picos"
+            it["zooms_usados"] = zooms
+            steps.log(f"zoom a la cámara: {zooms}")
         if it["kind"] == "momento":                  # fixed gain to the recipe's LUFS (one-pass loudnorm fell short)
             lu = audio.loudness(clip, it["desde"], d)
             gain = audio.gain_to(au["clips_lufs"], lu["lufs"], au.get("ganancia_min", -10), au.get("ganancia_max", 18))
@@ -157,7 +176,7 @@ def build(cfg: dict, recipe: dict, b: dict, steps: render.Steps, work: str) -> d
             measured.append(lu["lufs"])
             steps.log(f"momento: {lu['lufs']} LUFS, ganancia {gain:.1f} dB")
         it["vol"] = 1.0 if gain is not None else float(cfg.get("vol_fondo", au.get("vol_fondo", 0.07)))
-        fil = _bottom_filter(it, recipe, b, canvas, 1, subs, gain, it["vol"])
+        fil = _bottom_filter(it, recipe, b, canvas, 1, subs, gain, it["vol"], zooms)
         out = os.path.join(work, f"a{k:02d}.mov")
         steps.run([config.FFMPEG_PATH, "-v", "error", "-y", *ins, "-filter_complex", fil, "-map", "[v]", "-map", "[a]",
                    "-t", f"{d}", *enc, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", out], d, (k, len(tl["abajo"])))
@@ -214,7 +233,10 @@ def build(cfg: dict, recipe: dict, b: dict, steps: render.Steps, work: str) -> d
                     "desde": it["desde"], "hasta": round(it["desde"] + it["dur"], 3), "desde_por": it.get("desde_por"),
                     "fuente": _credit(it["credito"]), "categoria": it["cat"], "vol": it["vol"],
                     **({"lufs": it["lufs"], "ganancia_db": it["ganancia_db"]} if "lufs" in it else {}),
-                    **({"subs": len(it.get("subs") or [])} if it.get("subs") else {})} for it in tl["abajo"]],
+                    **({"subs": len(it.get("subs") or [])} if it.get("subs") else {}),
+                    **({"zooms": it["zooms_usados"], "zoom_por": it["zoom_por"]} if it.get("zooms_usados") is not None else {}),
+                    **({"zoom": False} if it["kind"] == "momento" and it.get("zoom") is False else {})}
+                   for it in tl["abajo"]],
         "voces": voices,
         "musica": render.music_record(music, music_path, recipe.get("musica", {})),
         "lufs_clips": measured,

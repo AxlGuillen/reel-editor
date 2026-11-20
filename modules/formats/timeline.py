@@ -111,13 +111,32 @@ def diario(blocks: list[dict], voice_durs: dict[int, float], spans: list[dict], 
                 item["desde"] = float(src["desde"])
             elif src.get("hasta_clip") is not None:        # ends exactly where the clip second says (lead-in)
                 item["desde"] = round(float(src["hasta_clip"]) - d, 3)
-        for key in ("cam", "cat", "credito", "subs", "modo"):
+        for key in ("cam", "cat", "credito", "subs", "modo", "zoom", "zooms"):
             if src.get(key) is not None:
                 item[key] = src[key]
         abajo.append(item)
     if abajo[-1]["t1"] < total - 0.01:
         raise ValueError("abajo: el recopilatorio termina antes que el video.")
     return {"blocks": out_blocks, "total": total, "laminas": laminas, "abajo": abajo}
+
+
+def zoom_peaks(db: np.ndarray, dur: float, n: int = 2, length: float = 1.6, sep: float = 3.0,
+               step: float = 0.25) -> list[list[float]]:
+    """The n loudest moments of a span (shouts, reactions) as [from, to] windows in seconds of
+    the span: each one starts 0.5 s before its peak and lasts `length`; peaks closer than `sep`
+    to a chosen one, in the first 0.8 s or in the last second are skipped (diario_build.py)."""
+    if len(db) < 4:
+        return []
+    k = np.convolve(db, np.ones(4) / 4, mode="same")
+    chosen: list[float] = []
+    for i in np.argsort(-k):
+        t = i * step
+        if t < 0.8 or t > dur - 1.0 or any(abs(t - e) < sep for e in chosen):
+            continue
+        chosen.append(t)
+        if len(chosen) == n:
+            break
+    return sorted([[float(round(max(0, t - 0.5), 2)), float(round(min(dur, t - 0.5 + length), 2))] for t in chosen])
 
 
 def peak_window(db: np.ndarray, step: float, length: float, clip_dur: float) -> float:

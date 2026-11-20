@@ -62,6 +62,24 @@ class DiarioTimeline(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "dentro del momento"):
             timeline.diario(self.blocks, self.durs, [span(0, 0), span(1, 3), span(2, 0)], 0.5)
 
+    def test_zoom_peaks(self):
+        db = np.full(48, -60.0)                                  # 12 s, step 0.25
+        db[12] = db[13] = -5.0                                  # shout at ~3 s
+        db[14] = -20.0                                          # its tail: too close to be a second zoom
+        db[30] = db[31] = -8.0                                  # another at ~7.5 s
+        db[46] = -1.0                                           # loudest, but in the last second: skipped
+        z = timeline.zoom_peaks(db, 12.0, n=2, length=1.6, sep=3.0)
+        self.assertEqual(len(z), 2)
+        self.assertTrue(2.0 <= z[0][0] <= 3.0 and 7.0 <= z[1][0] <= 7.5, z)
+        self.assertTrue(all(round(b - a, 2) == 1.6 for a, b in z))
+        self.assertEqual(timeline.zoom_peaks(db[:3], 0.75), [])
+        self.assertEqual(len(timeline.zoom_peaks(db, 12.0, n=1)), 1)
+
+    def test_zoom_settings_reach_the_bottom(self):
+        blocks = [dict(VOICE, laminas=[["a", 0]]), momento(zoom=False), dict(VOICE, laminas=[["b", 0]])]
+        tl = timeline.diario(blocks, {0: 5.0, 2: 5.0}, [span(0, 0), span(2, 0)], 0.5)
+        self.assertIs(tl["abajo"][1]["zoom"], False)
+
     def test_peak_window(self):
         db = np.full(40, -60.0)
         db[20:24] = -10.0                                       # loud around 5–6 s (step 0.25)
@@ -200,6 +218,20 @@ class Configs(unittest.TestCase):
         schema.validate_diario(cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
         self.assertTrue(schema.is_own_slide(png))
         self.assertFalse(schema.is_own_slide("d4-portada"))
+
+    def test_zoom_fields(self):
+        cfg = copy.deepcopy(self.cfg)
+        cfg["bloques"][1]["zooms"] = [[1.0, 2.6], [6.0, 7.6]]
+        schema.validate_diario(cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
+        cfg["bloques"][1]["zooms"] = [[3.0, 2.0], [11.0, 14.0]]
+        with self.assertRaises(ValueError) as cm:
+            schema.validate_diario(cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
+        self.assertIn("zooms[0]", str(cm.exception))
+        self.assertIn("zooms[1]: termina en 14.0", str(cm.exception))
+        cfg["bloques"][1]["zooms"] = None
+        cfg["bloques"][1]["zoom"] = "no"
+        with self.assertRaisesRegex(ValueError, "zoom: true o false"):
+            schema.validate_diario(cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
 
     def test_short_diario_rejects_momentos(self):
         with self.assertRaisesRegex(ValueError, "no admite bloques «momento»"):

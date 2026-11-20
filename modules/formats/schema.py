@@ -96,6 +96,24 @@ def _subs(p: Problems, where: str, subs, dur: float | None) -> None:
         last = s[1]
 
 
+def _zooms(p: Problems, where: str, blk: dict, dur: float | None) -> None:
+    if "zoom" in blk and not isinstance(blk["zoom"], bool):
+        p.add(f"{where}.zoom: true o false")
+    zooms = blk.get("zooms")
+    if zooms is None:
+        return
+    if blk.get("zoom") is False:
+        p.add(f"{where}: «zooms» con «zoom»: false no tiene sentido")
+    if not isinstance(zooms, list) or not zooms:
+        p.add(f"{where}.zooms: va como lista de [ini, fin] (segundos del clip)")
+        return
+    for k, z in enumerate(zooms):
+        if not (isinstance(z, (list, tuple)) and len(z) == 2 and _num(z[0]) and _num(z[1]) and 0 <= z[0] < z[1]):
+            p.add(f"{where}.zooms[{k}]: va como [ini, fin] con ini < fin")
+        elif dur is not None and z[1] > dur + 0.05:
+            p.add(f"{where}.zooms[{k}]: termina en {z[1]} s y el clip dura {dur:.2f} s")
+
+
 def _music(p: Problems, m, b: dict, check: bool) -> None:
     if m is None:
         return
@@ -173,6 +191,7 @@ def validate_diario(cfg: dict, recipe: dict, b: dict, check_files: bool = True) 
                 p.add(f"{where}.credito: {err}")
             dur = blk["hasta"] - blk["desde"] if _num(blk.get("desde")) and _num(blk.get("hasta")) else None
             _subs(p, where, blk.get("subs"), dur)
+            _zooms(p, where, blk, dur)
         _laminas(p, where, blk.get("laminas", []), recipe, check_files)
         needs_deck |= any(isinstance(it, (list, tuple)) and it and isinstance(it[0], str) and not is_own_slide(it[0])
                           for it in blk.get("laminas", []))

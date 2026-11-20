@@ -125,6 +125,19 @@ class Graphs(unittest.TestCase):
         self.assertIn("eq=brightness=-0.18:saturation=0.6", g)
         self.assertIn("[c]nullsink", g)
 
+    def test_momento_zoom_graph(self):
+        r = catalog.recipe("diario_banda")
+        m = {"kind": "momento", "cam": [30, 0, 400, 380], "cat": "pro"}
+        f = diario._bottom_filter(m, r, B, r["lienzo"], 1, [(0.0, 1.4, "s.png", 2)], -2.0, 1.0,
+                                  [[1.2, 2.8], [6.0, 7.6]])
+        self.assertIn("split=3[g][c][cz]", f)
+        self.assertIn("[cz]crop=400:380:30:0,scale=1000:950,pad=1012:962:6:6:color=0xFF4655[camz]", f)
+        self.assertIn("[v1][camz]overlay=(W-w)/2:120:enable='between(t,1.20,2.80)+between(t,6.00,7.60)'[vz]", f)
+        self.assertIn("[vz][2:v]overlay=(W-w)/2:H-h-170", f)       # the subtitles stay on top of the zoom
+        self.assertNotIn("[cz]", diario._bottom_filter(m, r, B, r["lienzo"], 1, [], -2.0, 1.0, None))
+        self.assertNotIn("[cz]", diario._bottom_filter(dict(m, modo="camara"), r, B, r["lienzo"], 1, [], -2.0, 1.0,
+                                                        [[1.0, 2.0]]))
+
     def test_retime_graph(self):
         cmd = top_n.retime_cmd("c.mp4", [[0.0, 9.25, 1.0], [9.25, 13.5, 3.0], [13.5, 31.4, 1.0]], "o.mp4", 30)
         g = cmd[cmd.index("-filter_complex") + 1]
@@ -187,7 +200,7 @@ class Manifest(unittest.TestCase):
                   "tramos": [{"clip": "c.mp4"}], "voces": [{"archivo": "p1.wav", "toma": "p1_t4"}],
                   "musica": {"pista": "RENEGADE.mp3", "vol": 0.12, "desde": 0}, "lufs_clips": [-19.1]}
         data = manifest.build(cfg, catalog.recipe("diario_banda"), B, result, {"lufs": -20.1, "peak": -1.6}, 33.3, "abc123")
-        self.assertEqual(data["receta"]["version"], "2.1")
+        self.assertEqual(data["receta"]["version"], catalog.recipe("diario_banda")["version"])
         self.assertNotIn("_path", data["config"])
         self.assertEqual(data["config_archivo"], "c.json")
         self.assertEqual((data["lufs"]["final"], data["lufs"]["objetivo_final"]), (-20.1, -20))
