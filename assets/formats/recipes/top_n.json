@@ -1,6 +1,6 @@
 {
   "id": "top_n",
-  "version": "1.3",
+  "version": "1.4",
   "nombre": "Top N jugadas",
   "motor": "top_n",
   "marca": "axelsine_valo",
@@ -19,5 +19,6 @@
                 "triste": {"color": "#5AA9E6", "titulo": "LA TRISTEZA"},
                 "sorpresa": {"color": "#B489F0", "titulo": "LA SORPRESA"}},
   "subtitulos": {"margen_abajo": 230},
+  "cam_centro": {"ancho": 1000, "fundido": 0.3, "borde": 6},
   "musica": {"ducking_en": [], "rampa": 0.4, "vol": 0.12, "lufs": -14, "fade_in": 1.0, "fade_out": 1.5}
 }

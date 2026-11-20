@@ -157,6 +157,22 @@ class Graphs(unittest.TestCase):
         self.assertIn("between(t,0.15,3.45),0.2,1)", g)        # the game at 20 % under the short voice
         self.assertEqual(cmd.count("s0.png"), 1)
 
+    def test_camera_to_center_graph(self):
+        r = catalog.recipe("top_n")
+        cmd = top_n.segment_cmd("c.mp4", 0, 9.0, "e.png", "v.mp3", 3.0, "o.mp4", r, B, cam=[60, 80, 400, 290],
+                                box=[626, 250, 414, 300], center=(4.0, 8.5))
+        g = cmd[cmd.index("-filter_complex") + 1]
+        self.assertIn("split=3[g][c][cc]", g)
+        self.assertIn("[g]scale=-2:1240,crop=1080:1240,setsar=1,split=2[game][gb]", g)
+        fades = "fade=t=in:st=4.0:d=0.3:alpha=1,fade=t=out:st=8.2:d=0.3:alpha=1"
+        self.assertIn(f"[gb]boxblur=18:2,eq=brightness=-0.25:saturation=0.7,format=rgba,{fades}[gblur]", g)
+        self.assertIn("[b2][gblur]overlay=0:680:enable='between(t,4.0,8.5)'[b2b]", g)
+        self.assertIn(f"[cc]crop=400:290:60:80,scale=1000:724,setsar=1,pad=1012:736:6:6:color=0xFF4655,format=rgba,{fades}[camc]", g)
+        self.assertIn("[b2b][camc]overlay=(W-w)/2:932:enable='between(t,4.0,8.5)'[b2c]", g)   # 680 + (1240-736)/2
+        self.assertIn("[b2c][cam]overlay=626:250[b3]", g)          # the small camera stays in its frame
+        plain = top_n.segment_cmd("c.mp4", 0, 9.0, "e.png", "v.mp3", 3.0, "o.mp4", r, B, center=(4.0, 8.5))
+        self.assertNotIn("[cc]", plain[plain.index("-filter_complex") + 1])   # no camera: nothing to center
+
     def test_retime_graph(self):
         cmd = top_n.retime_cmd("c.mp4", [[0.0, 9.25, 1.0], [9.25, 13.5, 3.0], [13.5, 31.4, 1.0]], "o.mp4", 30)
         g = cmd[cmd.index("-filter_complex") + 1]

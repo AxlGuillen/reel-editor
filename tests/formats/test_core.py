@@ -296,6 +296,14 @@ class Emotion(unittest.TestCase):
         for part in ("emocion.cam:", "emocion.credito", "emocion.subs[0]: termina en 7.2"):
             self.assertIn(part, msg)
 
+    def test_camera_to_center(self):
+        self.emo["cam_centro"] = [4.0, 8.5]
+        self.check()
+        for bad, msg in (([5.0, 4.0], "ini < fin"), ([4.0, 4.4], "fundido"), ([4.0, 12.0], "termina en 12.0")):
+            self.emo["cam_centro"] = bad
+            with self.assertRaisesRegex(ValueError, msg):
+                self.check()
+
     def diario(self, clip):
         path = os.path.join(self.tmp, "diario.json")
         with open(path, "w", encoding="utf-8") as fh:

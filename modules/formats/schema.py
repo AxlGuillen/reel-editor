@@ -324,6 +324,16 @@ def _emotion(p: Problems, e, recipe: dict, b: dict, check_files: bool, diario: s
     if err:
         p.add(f"emocion.credito: {err}")
     _subs(p, "emocion", e.get("subs"), e["hasta"] - e["desde"] if ok_span else None)
+    center = e.get("cam_centro")
+    if center is not None:
+        fade = 2 * float((recipe.get("cam_centro") or {}).get("fundido", 0.3))
+        if not (isinstance(center, (list, tuple)) and len(center) == 2 and _num(center[0]) and _num(center[1])
+                and 0 <= center[0] < center[1]):
+            p.add("emocion.cam_centro: va como [ini, fin] (segundos del clip) con ini < fin")
+        elif center[1] - center[0] < fade:
+            p.add(f"emocion.cam_centro: dura menos que la entrada y la salida en fundido ({fade:g} s)")
+        elif ok_span and center[1] > e["hasta"] - e["desde"] + 0.05:
+            p.add(f"emocion.cam_centro: termina en {center[1]} s y el clip dura {e['hasta'] - e['desde']:.2f} s")
     if diario and isinstance(e.get("clip"), str):
         try:
             used = diario_clips(diario)

@@ -60,21 +60,37 @@ def retime_cmd(clip: str, spans: list[list[float]], out: str, fps: int) -> list[
 
 def segment_cmd(clip: str, start: float, d: float, card: str, voice: str, voice_dur: float, out: str,
                 recipe: dict, b: dict, *, cam=None, box=None, dark=False, game_vol=1.0,
-                fast=(), label: str | None = None, subs=()) -> list[str]:
-    """One segment of the top N. `subs`: [(from, to, png)] in seconds of the segment, over the gameplay."""
+                fast=(), label: str | None = None, subs=(), center=None) -> list[str]:
+    """One segment of the top N. `subs`: [(from, to, png)] in seconds of the segment, over the
+    gameplay. `center`: (from, to) where the streamer stops playing: the gameplay blurs and darkens
+    and the camera goes big to the middle of the bottom area, fading in and out (top5_build.py)."""
     canvas, au = recipe["lienzo"], recipe["audio"]
     W, H, band, fps = canvas["ancho"], canvas["alto"], canvas["banda"], canvas["fps"]
     hb = H - band
     grain = recipe.get("tarjetas", {}).get("grano", 6)
     sweep = recipe.get("tarjetas", {}).get("barrido", 0.3)
+    center = center if (center and cam) else None
     f = [f"[1:v]format=yuv420p,noise=alls={grain}:allf=t,setsar=1[band]",
-         f"[0:v]fps={fps},setpts=PTS-STARTPTS,split=2[g][c]"]
+         f"[0:v]fps={fps},setpts=PTS-STARTPTS," + ("split=3[g][c][cc]" if center else "split=2[g][c]")]
     g = f"scale=-2:{hb},crop={W}:{hb},setsar=1"
     if dark:
         g += ",eq=brightness=-0.18:saturation=0.6,boxblur=6:1"
-    f += [f"[g]{g}[game]", f"color=c=black:s={W}x{H}:d={d}:r={fps}[base]",
+    f += [f"[g]{g}" + (",split=2[game][gb]" if center else "[game]"), f"color=c=black:s={W}x{H}:d={d}:r={fps}[base]",
           "[base][band]overlay=0:0:shortest=1[b1]", f"[b1][game]overlay=0:{band}[b2]"]
     last = "b2"
+    if center:
+        a, z = center
+        x, y, w, h = cam
+        c = recipe.get("cam_centro", {})
+        zw, fade, zb = c.get("ancho", 1000), c.get("fundido", 0.3), c.get("borde", 6)
+        zh = int(round(zw * h / w / 2) * 2)
+        fades = f"fade=t=in:st={a}:d={fade}:alpha=1,fade=t=out:st={max(a, z - fade)}:d={fade}:alpha=1"
+        f.append(f"[gb]boxblur=18:2,eq=brightness=-0.25:saturation=0.7,format=rgba,{fades}[gblur]")
+        f.append(f"[b2][gblur]overlay=0:{band}:enable='between(t,{a},{z})'[b2b]")
+        f.append(f"[cc]crop={w}:{h}:{x}:{y},scale={zw}:{zh},setsar=1,pad={zw + 2 * zb}:{zh + 2 * zb}:{zb}:{zb}:"
+                 f"color={render.hex_ffmpeg(b['colores']['acento'])},format=rgba,{fades}[camc]")
+        f.append(f"[b2b][camc]overlay=(W-w)/2:{band + (hb - zh - 2 * zb) // 2}:enable='between(t,{a},{z})'[b2c]")
+        last = "b2c"
     if cam:
         x, y, w, h = cam
         cx, cy, cw, ch = box
@@ -246,11 +262,13 @@ def emotion_segment(cfg, recipe, b, steps, work, cards_dir, texts, n, dia, voice
     subs = [(a, z, cards.sub_png(b, timeline.censor(text, words), cards_dir)) for a, z, text in e.get("subs") or []]
     out = os.path.join(work, "08_emocion.mp4")
     steps.run(segment_cmd(clip, float(e["desde"]), d, card["emocion"], voice, voice_dur, out, recipe, b,
-                          cam=e["cam"], box=e["cam_caja"], game_vol=e.get("juego", 1.0), subs=subs), d)
+                          cam=e["cam"], box=e["cam_caja"], game_vol=e.get("juego", 1.0), subs=subs,
+                          center=e.get("cam_centro")), d)
     plat, login = e["credito"].split(":", 1)
     return {"segmento": {"parte": "emocion", "archivo": out, "clip": clip, "desde": e["desde"], "dur": d},
             "voz_dur": voice_dur,
             "registro": {"tipo": str(e["tipo"]).lower(), "titulo": e.get("titulo") or kind["titulo"], "color": kind["color"],
                          "nombre": e["nombre"], "dato": e.get("dato"), "clip": clip, "desde": e["desde"],
                          "hasta": e["hasta"], "dur": d, "fuente": {"plataforma": plat, "login": login},
-                         "voz": voice, "subs": len(subs), "tarjeta": card["emocion"]}}
+                         "voz": voice, "subs": len(subs), "tarjeta": card["emocion"],
+                         "cam_centro": e.get("cam_centro")}}
