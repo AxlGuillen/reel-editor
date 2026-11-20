@@ -261,6 +261,8 @@ def load_config(path: str) -> dict:
             cfg = json.load(fh)
         except json.JSONDecodeError as e:
             raise ValueError(f"La configuración no es un JSON válido: {e}") from None
+    if not isinstance(cfg, dict):
+        raise ValueError("La configuración tiene que ser un objeto JSON ({…}).")
     if not cfg.get("receta"):
         raise ValueError("La configuración no dice qué «receta» usa.")
     cfg["_path"] = path
