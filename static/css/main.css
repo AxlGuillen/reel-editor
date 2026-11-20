@@ -2086,3 +2086,13 @@ a:focus:not(:focus-visible) { outline: none; }
 .st-age:first-of-type { margin-top: 8px; }
 .st-age b { color: var(--text); font-weight: 600; white-space: nowrap; }
 .st-note { font-size: 11px; line-height: 1.35; }
+
+/* Formatos fijos: ruta de la configuración, acciones, problemas y resultado */
+.fx-path { width: 100%; padding: 12px 14px; background: var(--field); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r-md); font-size: .95rem; font-family: var(--font-mono); }
+.fx-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.fx-actions button { width: auto; margin: 0; }
+.fx-info { margin-top: 14px; font-size: 14px; }
+.fx-problems { margin-top: 14px; white-space: pre-wrap; color: var(--err); font-family: var(--font-mono); font-size: 12.5px; }
+.fx-video { width: min(360px, 100%); aspect-ratio: 9 / 16; background: #000; border-radius: var(--r-md); display: block; margin: 10px 0; }
+.fx-manifest pre { max-height: 50vh; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; }

@@ -79,6 +79,9 @@
         <button class="nav-item" data-target="view-hook-reel">
           <span class="nav-icon"><svg class="icon"><use href="#i-clapperboard"/></svg></span> Reel Frase
         </button>
+        <button class="nav-item" data-target="view-formats">
+          <span class="nav-icon"><svg class="icon"><use href="#i-layers"/></svg></span> Formatos fijos
+        </button>
 
         <div class="nav-section">Edits</div>
         <button class="nav-item" data-target="view-anime-edit">
@@ -207,6 +210,9 @@
       <section id="view-timeline" class="module-view hidden">
         {% include "modules/timeline.html" %}
       </section>
+      <section id="view-formats" class="module-view hidden">
+        {% include "modules/formats.html" %}
+      </section>
       <section id="view-metrics" class="module-view hidden">
         {% include "modules/metrics.html" %}
       </section>
@@ -236,6 +242,7 @@
   <script src="{{ url_for('static', filename='js/info.js') }}"></script>
   <script src="{{ url_for('static', filename='js/timeline.js') }}"></script>
   <script src="{{ url_for('static', filename='js/metrics.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/formats.js') }}"></script>
   <script src="{{ url_for('static', filename='js/storage.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>

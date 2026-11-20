@@ -1,0 +1,53 @@
+<div class="module-header">
+  <h1><svg class="icon h-icon"><use href="#i-layers"/></svg> Formatos fijos</h1>
+  <p class="subtitle">
+    Videos de formato fijo armados desde una receta (diario con banda, Top N…) y la configuración del día.
+    Elegí la configuración, validala y renderizá. Junto al video queda su <code>manifest</code> con todo lo que se usó.
+    Lo mismo desde la terminal: <code>python -m modules.formats render &lt;config.json&gt;</code>.
+  </p>
+</div>
+
+<div class="card">
+  <h3>Configuración</h3>
+  <label class="control">
+    <span>Ruta del .json del video</span>
+    <input type="text" id="fx-config" class="fx-path" list="fx-recent" spellcheck="false"
+           placeholder="C:\Users\…\reelforge-diario-d4.json">
+  </label>
+  <datalist id="fx-recent"></datalist>
+  <div class="fx-actions">
+    <button type="button" class="btn-secondary" id="fx-validate">Validar</button>
+    <button type="button" class="btn-primary" id="fx-render">Renderizar</button>
+  </div>
+  <div id="fx-info" class="fx-info hidden"></div>
+  <pre id="fx-problems" class="fx-problems hidden"></pre>
+</div>
+
+<div class="card hidden" id="fx-progress-card">
+  <h3>Render</h3>
+  <div class="progress-bar"><div id="fx-progress"></div></div>
+  <p class="hint" id="fx-stage"></p>
+</div>
+
+<div class="card hidden" id="fx-result">
+  <h3>Listo</h3>
+  <p id="fx-summary"></p>
+  <video id="fx-video" class="fx-video" controls preload="metadata"></video>
+  <div class="fx-actions">
+    <button type="button" class="btn-secondary" id="fx-open-video">Abrir el video</button>
+    <button type="button" class="btn-secondary" id="fx-open-folder">Abrir la carpeta</button>
+  </div>
+  <details class="fx-manifest">
+    <summary>Manifest</summary>
+    <pre id="fx-manifest"></pre>
+  </details>
+</div>
+
+<div class="card">
+  <h3>Recetas</h3>
+  <table class="info-table">
+    <thead><tr><th>Receta</th><th>Versión</th><th>Motor</th><th>Qué es</th></tr></thead>
+    <tbody id="fx-recipes"></tbody>
+  </table>
+  <p class="hint" id="fx-catalog"></p>
+</div>
