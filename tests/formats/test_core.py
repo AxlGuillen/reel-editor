@@ -181,6 +181,26 @@ class Configs(unittest.TestCase):
     def test_valid_diario(self):
         schema.validate_diario(self.cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
 
+    def test_own_slides(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        png = os.path.join(tmp, "gracias.png")
+        with open(png, "wb") as fh:
+            fh.write(b"x")
+        cfg = copy.deepcopy(self.cfg)
+        cfg.pop("laminas")                                      # only own slides and cards: no deck needed
+        cfg["bloques"][0]["laminas"] = [[png, 0], [{"tarjeta": "gracias", "comentarios": []}, 3]]
+        cfg["bloques"][2]["laminas"] = [[os.path.join(tmp, "intro.mp4"), 0]]
+        with self.assertRaisesRegex(ValueError, "no existe .*intro.mp4"):
+            schema.validate_diario(cfg, catalog.recipe("diario_banda"), self.b, check_files=True)
+        cfg["bloques"][2]["laminas"] = [[os.path.join(tmp, "foto.jpg"), 0]]
+        with self.assertRaisesRegex(ValueError, r"\.png o \.mp4"):
+            schema.validate_diario(cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
+        cfg["bloques"][2]["laminas"] = [[png, 0]]
+        schema.validate_diario(cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
+        self.assertTrue(schema.is_own_slide(png))
+        self.assertFalse(schema.is_own_slide("d4-portada"))
+
     def test_short_diario_rejects_momentos(self):
         with self.assertRaisesRegex(ValueError, "no admite bloques «momento»"):
             schema.validate_diario(self.cfg, catalog.recipe("diario_corto"), self.b, check_files=False)

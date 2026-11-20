@@ -262,32 +262,36 @@ def topn_close(b: dict, texts: dict, n: int, dia, plays: list[dict]) -> str:
 
 
 # --- diario cards (generated slides) ---------------------------------------------------------------
+# Like the top N cards, they leave the first ~190 px of the band free (the account's header goes there).
+
+TOP = 192
+
 
 def _title_block(b: dict, kicker: str, title: str, color: str) -> str:
-    return (f'<div class="abs" style="left:60px;top:36px;display:flex;align-items:center;gap:14px">'
+    return (f'<div class="abs" style="left:60px;top:{TOP}px;display:flex;align-items:center;gap:14px">'
             f'<div style="background:{color};color:{_c(b, "fondo")};font-size:30px;letter-spacing:3px;padding:2px 14px;'
             f'clip-path:{CHAF_S}">{esc(kicker)}</div>'
-            f'<div data-ajusta="820" style="font-size:64px;line-height:1;white-space:nowrap">{esc(title)}</div></div>')
+            f'<div data-ajusta="820" style="font-size:52px;line-height:1;white-space:nowrap">{esc(title)}</div></div>')
 
 
 def tabla_top10(b: dict, rows: list[dict], categoria: str, titulo: str | None = None) -> str:
     """The top 10 of one category: place, name, record, change since yesterday."""
     col, grey2 = cat_color(b, categoria), _c(b, "gris2")
-    up, down = _c(b, "sube") if "sube" in b["colores"] else "#3DDC84", _c(b, "acento")
+    up, down = b["colores"].get("sube", "#3DDC84"), _c(b, "acento")
     items = ""
     for k, r in enumerate(rows[:10]):
-        x, y = (60 if k < 5 else 560), 132 + (k % 5) * 104
+        x, y = (60 if k < 5 else 560), 252 + (k % 5) * 84
         mv = r.get("sube")
         arrow = (f'<span style="color:{up}">▲{mv}</span>' if mv and mv > 0 else
                  f'<span style="color:{down}">▼{-mv}</span>' if mv and mv < 0 else
                  f'<span style="color:{grey2}">—</span>')
-        items += (f'<div class="abs" style="left:{x}px;top:{y}px;width:460px;height:90px;background:#16222D;'
-                  f'clip-path:{CHAF};display:flex;align-items:center;gap:16px;padding:0 20px">'
-                  f'<div style="width:70px;font-size:60px;color:{col}">#{r.get("puesto")}</div>'
-                  f'<div style="flex:1;min-width:0"><div data-ajusta="230" style="font-size:44px;line-height:1;white-space:nowrap">{esc(str(r.get("nombre", "")).upper())}</div>'
-                  f'<div style="font-size:26px;letter-spacing:2px;color:{grey2}">{esc(r.get("rango") or "")}</div></div>'
-                  f'<div style="text-align:right"><div style="font-size:40px">{r.get("victorias", 0)}-{r.get("derrotas", 0)}</div>'
-                  f'<div style="font-size:26px">{arrow}</div></div></div>')
+        items += (f'<div class="abs" style="left:{x}px;top:{y}px;width:460px;height:76px;background:#16222D;'
+                  f'clip-path:{CHAF_S};display:flex;align-items:center;gap:14px;padding:0 18px">'
+                  f'<div style="width:62px;font-size:50px;color:{col}">#{r.get("puesto")}</div>'
+                  f'<div style="flex:1;min-width:0"><div data-ajusta="240" style="font-size:40px;line-height:1;white-space:nowrap">{esc(str(r.get("nombre", "")).upper())}</div>'
+                  f'<div style="font-size:22px;letter-spacing:2px;color:{grey2}">{esc(r.get("rango") or "")}</div></div>'
+                  f'<div style="text-align:right"><div style="font-size:36px;line-height:1">{r.get("victorias", 0)}-{r.get("derrotas", 0)}</div>'
+                  f'<div style="font-size:24px">{arrow}</div></div></div>')
     title = titulo or f"TOP 10 · {cat_label(b, categoria)}"
     return _base(b, _title_block(b, cat_label(b, categoria), title, col) + items, col)
 
@@ -298,52 +302,82 @@ def espacio_creador(b: dict, data: dict) -> str:
     grey2 = _c(b, "gris2")
     photo = data.get("foto")
     img = (f'<img src="{esc(photo if "://" in photo else file_uri(photo))}" style="width:100%;height:100%;object-fit:cover">'
-           if photo else f'<div style="font-size:150px;color:{col};text-align:center;line-height:300px">'
+           if photo else f'<div style="font-size:130px;color:{col};text-align:center;line-height:250px">'
                          f'{esc(str(data.get("nombre", "?"))[:1].upper())}</div>')
-    stats = "".join(f'<div style="display:flex;flex-direction:column;gap:2px"><div style="font-size:84px;line-height:1;color:{col}">{esc(v)}</div>'
-                    f'<div style="font-size:30px;letter-spacing:3px;color:{grey2}">{esc(str(k).upper())}</div></div>'
+    stats = "".join(f'<div style="display:flex;flex-direction:column;gap:2px"><div style="font-size:76px;line-height:1;color:{col}">{esc(v)}</div>'
+                    f'<div style="font-size:28px;letter-spacing:3px;color:{grey2}">{esc(str(k).upper())}</div></div>'
                     for v, k in (data.get("datos") or [])[:3])
+    title = data.get("titulo") or ("EL ESPACIO DE " + str(data.get("nombre", "")).upper())
     return _base(b, f"""
-{_title_block(b, data.get('kicker') or 'ESPACIO FIJO', data.get('titulo') or ('EL ESPACIO DE ' + str(data.get('nombre', '')).upper()), col)}
-<div class="abs" style="left:60px;top:150px;width:300px;height:300px;background:{col};clip-path:{CHAF};padding:6px">
+{_title_block(b, data.get('kicker') or 'ESPACIO FIJO', title, col)}
+<div class="abs" style="left:60px;top:262px;width:262px;height:262px;background:{col};clip-path:{CHAF};padding:6px">
   <div style="width:100%;height:100%;background:#000;clip-path:{CHAF};overflow:hidden">{img}</div></div>
-<div class="abs" style="left:400px;top:160px;font-size:120px;line-height:1" data-ajusta="620">{esc(str(data.get('nombre', '')).upper())}</div>
-<div class="abs" style="left:404px;top:290px;display:flex;gap:44px">{stats}</div>
-<div class="abs" style="left:60px;top:500px;right:60px;font-size:44px;letter-spacing:2px" data-ajusta="960">{esc(str(data.get('nota') or '').upper())}</div>""", col)
+<div class="abs" style="left:360px;top:262px;font-size:104px;line-height:1" data-ajusta="660">{esc(str(data.get('nombre', '')).upper())}</div>
+<div class="abs" style="left:364px;top:384px;display:flex;gap:40px">{stats}</div>
+<div class="abs" style="left:60px;top:560px;right:60px;font-size:42px;letter-spacing:2px" data-ajusta="960">{esc(str(data.get('nota') or '').upper())}</div>""", col)
+
+
+def _photo(path: str | None, initial: str) -> str:
+    if path and ("://" in path or os.path.exists(path)):
+        src = path if "://" in path else "file:///" + path.replace(os.sep, "/")
+        return f'<img src="{esc(src)}" style="width:100%;height:100%;object-fit:cover">'
+    return (f'<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px;'
+            f'background:#22313D">{esc(initial[:1].upper())}</div>')
 
 
 def agradecimientos(b: dict, data: dict) -> str:
-    """Thanks: 3–5 comments with photo, name and text (+ the followers count, no names)."""
-    red, grey2 = _c(b, "acento"), _c(b, "gris2")
-    items = data.get("comentarios") or []
+    """Thanks (gracias.py): up to 4 comments with the photo, @name and text of each one; the
+    creators («creador»: true) get a gold border and a CREADOR seal."""
+    bg, light, grey2 = _c(b, "fondo"), _c(b, "luz"), _c(b, "gris2")
+    gold = b["colores"].get("oro", "#F2C14E")
+    chaf = "polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px))"
+    coms = (data.get("comentarios") or [])[:4]
     rows = ""
-    h = 92 if len(items) > 4 else 108
-    for k, it in enumerate(items[:5]):
-        photo = it.get("foto")
-        av = (f'<img src="{esc(photo if "://" in photo else file_uri(photo))}" style="width:100%;height:100%;object-fit:cover">'
-              if photo else f'<div style="font-size:44px;line-height:72px;text-align:center;color:{red}">{esc(str(it.get("nombre", "?"))[:1].upper())}</div>')
-        rows += (f'<div class="abs" style="left:60px;right:60px;top:{140 + k * (h + 12)}px;height:{h}px;background:#16222D;'
-                 f'clip-path:{CHAF};display:flex;align-items:center;gap:18px;padding:0 20px">'
-                 f'<div style="width:72px;height:72px;border-radius:50%;overflow:hidden;background:#000;flex:none">{av}</div>'
-                 f'<div style="min-width:0;flex:1"><div style="font-size:34px;letter-spacing:2px;color:{red}">{esc(str(it.get("nombre", "")).upper())}</div>'
-                 f'<div data-ajusta="780" style="font-family:Arial,sans-serif;font-size:30px;white-space:nowrap;color:#ECE8E1">{esc(it.get("texto", ""))}</div></div></div>')
-    foot = (f'<div class="abs" style="left:0;right:0;bottom:24px;text-align:center;font-size:40px;letter-spacing:4px;color:{grey2}">'
-            f'Y GRACIAS A LOS <span style="color:{red}">{esc(data["seguidores"])}</span> QUE YA NOS SIGUEN</div>'
-            if data.get("seguidores") else "")
-    return _base(b, _title_block(b, "GRACIAS", data.get("titulo") or "LOS QUE NOS TIRARON BUENA ONDA", red) + rows + foot)
+    for c in coms:
+        border = gold if c.get("creador") else "#22313D"
+        seal = (f'<span style="margin-left:10px;font-size:22px;letter-spacing:2px;color:{bg};background:{gold};padding:0 8px">CREADOR</span>'
+                if c.get("creador") else "")
+        rows += f"""
+<div style="display:flex;align-items:center;gap:16px;background:#16222D;clip-path:{chaf};padding:8px 18px;border-left:6px solid {border}">
+  <div style="flex:none;width:62px;height:62px;border-radius:50%;overflow:hidden;border:3px solid {border}">{_photo(c.get('foto'), str(c.get('nombre', '?')))}</div>
+  <div style="min-width:0">
+    <div style="font-size:30px;letter-spacing:2px;color:{light};white-space:nowrap">@{esc(c.get('nombre', ''))}{seal}</div>
+    <div style="font-family:Montserrat,sans-serif;font-weight:700;font-size:23px;line-height:1.2;color:{grey2};
+         display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden">{esc(c.get('texto', ''))}</div>
+  </div>
+</div>"""
+    svg = b.get("fondo_svg")
+    contour = (f'<img class="abs" style="left:0;top:0;width:1080px;height:680px;opacity:.08" src="{file_uri(catalog.brand_asset(b, svg))}">'
+               if svg else "")
+    serie = b.get("textos", {}).get("serie", "")
+    kicker = " · ".join(x for x in (serie, f"DÍA {data['dia']}" if data.get("dia") else "") if x)
+    font = b["fuentes"]["titulo"]
+    title = data.get("titulo") or "LOS QUE NOS TIRARON BUENA ONDA"
+    return f"""<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family={font.replace(' ', '+')}&family=Montserrat:wght@700&display=block" rel="stylesheet">
+<style>*{{margin:0;padding:0;box-sizing:border-box}}html,body{{width:1080px;height:680px;overflow:hidden;background:{bg}}}
+body{{position:relative;font-family:'{font}',Impact,sans-serif;color:{light}}}.abs{{position:absolute}}</style></head><body>
+{contour}
+<div class="abs" style="inset:0;background:radial-gradient(60% 80% at 20% 40%, {gold}22 0%, transparent 70%)"></div>
+<div class="abs" style="left:60px;top:192px;font-size:30px;letter-spacing:5px;color:{grey2}">{esc(kicker)}</div>
+<div class="abs" style="left:60px;top:224px;font-size:58px;letter-spacing:2px;color:{gold}">{esc(title)}</div>
+<div class="abs" style="left:60px;right:60px;top:300px;display:flex;flex-direction:column;gap:{10 if len(coms) > 4 else 14}px">{rows}</div>
+<div class="abs" style="left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,{gold}66,transparent)"></div>
+</body></html>"""
 
 
 def cierre_si_no(b: dict, data: dict) -> str:
     """One yes/no question with two big options, to answer in a word."""
     red, light = _c(b, "acento"), _c(b, "luz")
     opts = data.get("opciones") or ["SÍ", "NO"]
-    boxes = "".join(f'<div style="width:330px;height:190px;display:flex;align-items:center;justify-content:center;'
-                    f'font-size:150px;clip-path:{CHAF};background:{red if k == 0 else "#16222D"};color:{light}">{esc(o)}</div>'
+    boxes = "".join(f'<div style="width:320px;height:170px;display:flex;align-items:center;justify-content:center;'
+                    f'font-size:136px;clip-path:{CHAF};background:{red if k == 0 else "#16222D"};color:{light}">{esc(o)}</div>'
                     for k, o in enumerate(opts[:2]))
     return _base(b, f"""
-<div class="abs" style="left:60px;right:60px;top:110px;text-align:center;font-size:96px;line-height:1.02" data-ajusta="960">{esc(data.get('pregunta', '').upper())}</div>
-<div class="abs" style="left:0;right:0;top:330px;display:flex;justify-content:center;gap:60px">{boxes}</div>
-<div class="abs" style="left:0;right:0;top:560px;text-align:center;font-size:44px;letter-spacing:6px;color:{red}">{esc(data.get('pie') or 'COMENTA TU RESPUESTA')}</div>""")
+<div class="abs" style="left:60px;right:60px;top:{TOP + 6}px;text-align:center;font-size:84px;line-height:1.02" data-ajusta="960">{esc(data.get('pregunta', '').upper())}</div>
+<div class="abs" style="left:0;right:0;top:360px;display:flex;justify-content:center;gap:60px">{boxes}</div>
+<div class="abs" style="left:0;right:0;top:584px;text-align:center;font-size:42px;letter-spacing:6px;color:{red}">{esc(data.get('pie') or 'COMENTA TU RESPUESTA')}</div>""")
 
 
 CARD_BUILDERS = {"espacio_creador": espacio_creador, "agradecimientos": agradecimientos, "cierre_si_no": cierre_si_no}
+ALIASES = {"gracias": "agradecimientos"}

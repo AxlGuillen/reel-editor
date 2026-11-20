@@ -39,12 +39,33 @@ class Cards(unittest.TestCase):
         self.assertIn("J10", h)
         self.assertNotIn("J11", h)
         self.assertIn("¿SIGUE?", cards.cierre_si_no(B, {"pregunta": "¿Sigue?"}))
-        a = cards.agradecimientos(B, {"comentarios": [{"nombre": "AlpaX", "texto": "gracias"}], "seguidores": "1,000"})
-        self.assertIn("ALPAX", a)
-        self.assertIn("1,000", a)
         e = cards.espacio_creador(B, {"nombre": "AlpaX", "datos": [["#16", "puesto"], ["24-8", "récord"]]})
         self.assertIn("EL ESPACIO DE ALPAX", e)
         self.assertIn("24-8", e)
+        for doc in (h, e, cards.cierre_si_no(B, {"pregunta": "x"})):    # the band's top 190 px stay free
+            self.assertNotRegex(doc, r'class="abs" style="left:60px;(right:60px;)?top:(\d|[1-9]\d|1[0-8]\d)px')
+
+    def test_thanks_card_like_gracias_py(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        photo = os.path.join(tmp, "horcus.jpg")
+        with open(photo, "wb") as fh:
+            fh.write(b"x")
+        a = cards.agradecimientos(B, {"dia": 5, "titulo": "LOS CREADORES QUE NOS COMENTARON", "comentarios": [
+            {"nombre": "horcus", "foto": photo, "texto": "VAMOOOOS", "creador": True},
+            {"nombre": "pam", "foto": os.path.join(tmp, "no-existe.jpg"), "texto": "jaja"}]})
+        self.assertIn("SOLOQ VALORANT · DÍA 5", a)
+        self.assertIn("@horcus", a)
+        self.assertEqual(a.count(">CREADOR</span>"), 1)              # only the creator gets the gold seal
+        self.assertIn("horcus.jpg", a)                              # the photo of the comment
+        self.assertIn(">P</div>", a)                                # no photo: the initial
+        self.assertEqual(diario.card_doc({"tarjeta": "gracias", "comentarios": []}, B, None, 7).count("DÍA 7"), 1)
+
+    def test_own_slide_source(self):
+        deck = os.path.join("C:\\", "deck")
+        self.assertEqual(diario.slide_source("d4-portada", deck), (os.path.join(deck, "d4-portada.mp4"), False))
+        own = os.path.join(os.path.expanduser("~"), "gracias.png")
+        self.assertEqual(diario.slide_source(own, deck), (own, True))
 
     def test_creator_space_fills_from_the_table(self):
         rows = [{"id": "alpax-pro", "nombre": "AlpaX", "categoria": "pro", "puesto": 16, "victorias": 24,

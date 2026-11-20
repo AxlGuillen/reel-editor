@@ -24,9 +24,19 @@ def _table(cfg: dict) -> list[dict] | None:
     return srcs.diff(today, before)
 
 
-def card_doc(ref: dict, b: dict, rows: list[dict] | None) -> str:
-    kind = ref["tarjeta"]
+def slide_source(ref: str, deck: str | None) -> tuple[str, bool]:
+    """(file, own): a deck id is <deck>/<id>.mp4; an absolute path to a .png or .mp4 is used as is."""
+    path = catalog.expand(ref)
+    if os.path.isabs(path):
+        return path, True
+    return os.path.join(deck or "", ref + ".mp4"), False
+
+
+def card_doc(ref: dict, b: dict, rows: list[dict] | None, dia=None) -> str:
+    kind = cards.ALIASES.get(ref["tarjeta"], ref["tarjeta"])
     data = dict(ref)
+    if kind == "agradecimientos" and dia is not None:
+        data.setdefault("dia", dia)
     if kind == "tabla_top10":
         if rows is None:
             raise ValueError("La tarjeta tabla_top10 necesita «fuente» (la tabla de hoy) en la configuración.")
@@ -105,13 +115,14 @@ def build(cfg: dict, recipe: dict, b: dict, steps: render.Steps, work: str) -> d
         out = os.path.join(work, f"b{k:02d}.mp4")
         d = lam["dur"]
         if isinstance(lam["ref"], str):
-            src = os.path.join(deck, lam["ref"] + ".mp4")
-            cmd = [config.FFMPEG_PATH, "-v", "error", "-y", "-i", src, "-vf",
-                   f"fps={fps},tpad=stop_mode=clone:stop_duration={d + 1},trim=0:{d},setpts=PTS-STARTPTS", "-an",
-                   *enc, out]
-            lam["fuente"] = src
+            src, own = slide_source(lam["ref"], deck)
+            still = ["-loop", "1", "-t", f"{d + 1}"] if src.lower().endswith(".png") else []
+            cmd = [config.FFMPEG_PATH, "-v", "error", "-y", *still, "-i", src, "-vf",
+                   f"fps={fps},scale={canvas['ancho']}:{canvas['banda']},setsar=1,"
+                   f"tpad=stop_mode=clone:stop_duration={d + 1},trim=0:{d},setpts=PTS-STARTPTS", "-an", *enc, out]
+            lam["fuente"], lam["propia"] = src, own
         else:
-            png = cards.band_png(card_doc(lam["ref"], b, rows), cards_dir, lam["ref"]["tarjeta"])
+            png = cards.band_png(card_doc(lam["ref"], b, rows, cfg.get("dia")), cards_dir, lam["ref"]["tarjeta"])
             grain = recipe.get("grano", 6)
             cmd = [config.FFMPEG_PATH, "-v", "error", "-y", "-loop", "1", "-t", f"{d}", "-i", png, "-vf",
                    f"fps={fps},format=yuv420p,noise=alls={grain}:allf=t,setsar=1", "-an", *enc, out]
@@ -197,7 +208,8 @@ def build(cfg: dict, recipe: dict, b: dict, steps: render.Steps, work: str) -> d
                     "dur": round(tb["dur"], 3)} for tb in tl["blocks"]],
         "laminas": [{"ref": l["ref"] if isinstance(l["ref"], str) else l["ref"]["tarjeta"],
                      "datos": None if isinstance(l["ref"], str) else l["ref"], "t0": l["t0"], "t1": l["t1"],
-                     "fuente": l.get("fuente")} for l in tl["laminas"]],
+                     "fuente": l.get("fuente"), **({"propia": True} if l.get("propia") else {})}
+                    for l in tl["laminas"]],
         "tramos": [{"t0": it["t0"], "t1": it["t1"], "tipo": it["kind"], "clip": catalog.expand(it["clip"]),
                     "desde": it["desde"], "hasta": round(it["desde"] + it["dur"], 3), "desde_por": it.get("desde_por"),
                     "fuente": _credit(it["credito"]), "categoria": it["cat"], "vol": it["vol"],

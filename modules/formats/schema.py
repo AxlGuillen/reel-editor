@@ -8,6 +8,8 @@ import os
 from modules.formats import catalog
 
 CARD_TYPES = ("tabla_top10", "espacio_creador", "agradecimientos", "cierre_si_no")
+CARD_ALIASES = {"gracias": "agradecimientos"}
+OWN_SLIDE_EXT = (".png", ".mp4")
 SEGMENT_TYPES = ("voz", "momento")
 
 
@@ -112,7 +114,12 @@ def _music(p: Problems, m, b: dict, check: bool) -> None:
         p.add(f"musica: {e}")
 
 
-def _laminas(p: Problems, where: str, items, recipe: dict) -> None:
+def is_own_slide(ref) -> bool:
+    """A slide given as an absolute path (a .png or .mp4 of its own) instead of a deck id."""
+    return isinstance(ref, str) and os.path.isabs(catalog.expand(ref))
+
+
+def _laminas(p: Problems, where: str, items, recipe: dict, check_files: bool = True) -> None:
     if not isinstance(items, list):
         p.add(f"{where}.laminas: va como lista de [lámina, segundo]")
         return
@@ -122,11 +129,17 @@ def _laminas(p: Problems, where: str, items, recipe: dict) -> None:
             continue
         ref = it[0]
         if isinstance(ref, dict):
-            kind = ref.get("tarjeta")
+            kind = CARD_ALIASES.get(ref.get("tarjeta"), ref.get("tarjeta"))
             if kind not in (recipe.get("tarjetas") or []):
-                p.add(f"{where}.laminas[{k}]: la receta no admite la tarjeta «{kind}»")
+                p.add(f"{where}.laminas[{k}]: la receta no admite la tarjeta «{ref.get('tarjeta')}»")
         elif not isinstance(ref, str) or not ref:
             p.add(f"{where}.laminas[{k}]: falta el id de la lámina")
+        elif is_own_slide(ref):
+            path = catalog.expand(ref)
+            if not path.lower().endswith(OWN_SLIDE_EXT):
+                p.add(f"{where}.laminas[{k}]: una lámina propia va como .png o .mp4 ({os.path.basename(path)})")
+            elif check_files and not os.path.isfile(path):
+                p.add(f"{where}.laminas[{k}]: no existe {path}")
 
 
 def validate_diario(cfg: dict, recipe: dict, b: dict, check_files: bool = True) -> None:
@@ -160,8 +173,9 @@ def validate_diario(cfg: dict, recipe: dict, b: dict, check_files: bool = True) 
                 p.add(f"{where}.credito: {err}")
             dur = blk["hasta"] - blk["desde"] if _num(blk.get("desde")) and _num(blk.get("hasta")) else None
             _subs(p, where, blk.get("subs"), dur)
-        _laminas(p, where, blk.get("laminas", []), recipe)
-        needs_deck |= any(isinstance(it, (list, tuple)) and it and isinstance(it[0], str) for it in blk.get("laminas", []))
+        _laminas(p, where, blk.get("laminas", []), recipe, check_files)
+        needs_deck |= any(isinstance(it, (list, tuple)) and it and isinstance(it[0], str) and not is_own_slide(it[0])
+                          for it in blk.get("laminas", []))
     if not any(blk.get("laminas") for blk in blocks):
         p.add("ningún bloque tiene láminas: la banda quedaría vacía")
     if needs_deck:
@@ -173,7 +187,7 @@ def validate_diario(cfg: dict, recipe: dict, b: dict, check_files: bool = True) 
         elif check_files:
             for i, blk in enumerate(blocks):
                 for ref, _ in blk.get("laminas", []):
-                    if isinstance(ref, str) and not os.path.isfile(os.path.join(catalog.expand(deck), ref + ".mp4")):
+                    if isinstance(ref, str) and not is_own_slide(ref) and not os.path.isfile(os.path.join(catalog.expand(deck), ref + ".mp4")):
                         p.add(f"bloques[{i}]: no existe la lámina {ref}.mp4 en {deck}")
     spans = cfg.get("abajo")
     if not isinstance(spans, list) or not spans:
