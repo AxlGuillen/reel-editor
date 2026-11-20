@@ -271,6 +271,8 @@ def validate_top_n(cfg: dict, recipe: dict, b: dict, check_files: bool = True) -
                 timeline.validate_spans(j["tramos"], j["desde"], j["hasta"])
             except (ValueError, KeyError, TypeError) as e:
                 p.add(f"{where}.tramos: {e}")
+    if cfg.get("emocion") is not None:
+        _emotion(p, cfg["emocion"], recipe, b, check_files, cfg.get("diario"))
     for part in ("intro", "cierre"):
         sec = cfg.get(part)
         if not isinstance(sec, dict):
@@ -283,6 +285,54 @@ def validate_top_n(cfg: dict, recipe: dict, b: dict, check_files: bool = True) -
     if not cfg.get("salida"):
         p.add("falta «salida» (la ruta del video final)")
     p.raise_if_any("La configuración no es válida:")
+
+
+def diario_clips(path: str) -> dict[str, str]:
+    """{normalized clip path: where it is} of every clip a diario config uses (momentos and bottom spans)."""
+    cfg = load_config(path)
+    out = {}
+    for i, blk in enumerate(cfg.get("bloques") or []):
+        if blk.get("clip"):
+            out.setdefault(os.path.normcase(catalog.expand(blk["clip"])), f"bloques[{i}]")
+    for n, s in enumerate(cfg.get("abajo") or []):
+        if s.get("clip"):
+            out.setdefault(os.path.normcase(catalog.expand(s["clip"])), f"abajo[{n}]")
+    return out
+
+
+def _emotion(p: Problems, e, recipe: dict, b: dict, check_files: bool, diario: str | None) -> None:
+    """«The emotion of the day» of a top N: its type, its clip and voice, the camera, the credit, the
+    subtitles and, if the day's diario config is given, that its clip is not already in the diario."""
+    if not isinstance(e, dict):
+        p.add("emocion: va como objeto {tipo, nombre, clip, desde, hasta, cam, cam_caja, credito, voz}")
+        return
+    kinds = recipe.get("emociones") or {}
+    if str(e.get("tipo", "")).lower() not in kinds:
+        p.add(f"emocion.tipo: «{e.get('tipo')}» (hay: {', '.join(kinds)})")
+    if not e.get("nombre"):
+        p.add("emocion: falta «nombre»")
+    _file(p, "emocion", e.get("clip"), check_files)
+    _file(p, "emocion.voz", e.get("voz"), check_files)
+    ok_span = _num(e.get("desde")) and _num(e.get("hasta")) and e["hasta"] > e["desde"] >= 0
+    if not ok_span:
+        p.add("emocion: «desde» y «hasta» del clip (hasta > desde ≥ 0)")
+    if not _box(e.get("cam")):
+        p.add("emocion.cam: va como [x, y, ancho, alto] de la cámara en el clip")
+    if not _box(e.get("cam_caja")):
+        p.add("emocion.cam_caja: va como [x, y, ancho, alto] del marco en la tarjeta")
+    err = _credit(e.get("credito"), b)
+    if err:
+        p.add(f"emocion.credito: {err}")
+    _subs(p, "emocion", e.get("subs"), e["hasta"] - e["desde"] if ok_span else None)
+    if diario and isinstance(e.get("clip"), str):
+        try:
+            used = diario_clips(diario)
+        except ValueError as exc:
+            p.add(f"diario: {exc}")
+            return
+        where = used.get(os.path.normcase(catalog.expand(e["clip"])))
+        if where:
+            p.add(f"emocion: el clip ya sale en el diario del día ({where}); la emoción tiene que ser otro clip")
 
 
 def load_config(path: str) -> dict:

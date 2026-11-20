@@ -248,6 +248,30 @@ def topn_play(b: dict, texts: dict, n: int, dia, j: dict) -> str:
     return _base(b, body, col)
 
 
+def topn_emotion(b: dict, texts: dict, n: int, dia, e: dict, kind: dict) -> str:
+    """«And as a gift… THE TILT OF THE DAY» (top5_tarjetas.py): the color and title of the
+    emotion, the name, a fact, the camera in its frame and the credit."""
+    red, grey, grey2 = _c(b, "acento"), _c(b, "gris"), _c(b, "gris2")
+    col = kind["color"]
+    plat, login = e["credito"].split(":", 1)
+    credit = f"{b['plataformas'][plat]['dominio']}/{login}"
+    cx, cy, cw, ch = e["cam_caja"]
+    title = e.get("titulo") or kind["titulo"]
+    return _base(b, f"""
+<div class="abs" style="left:60px;top:192px;font-size:44px;letter-spacing:5px">{esc(_fmt(texts['titulo'], n=n, dia=dia))} <span style="color:{grey}">·</span> <span style="color:{red}">{esc(_fmt(texts['dia'], n=n, dia=dia))}</span></div>
+<div class="abs" style="left:60px;top:262px;font-size:40px;letter-spacing:6px;color:{grey2}">{esc(texts.get('regalo', 'Y DE REGALO…'))}</div>
+<div class="abs" style="left:56px;top:310px;font-size:118px;line-height:.95;color:{col};text-shadow:0 8px 30px rgba(0,0,0,.5)">{esc(title)}<br>{esc(texts.get('emocion_sufijo', 'DEL DÍA'))}</div>
+<div class="abs" style="left:60px;top:548px;display:flex;flex-direction:column;gap:4px">
+  <div data-ajusta="{cx - 90}" style="font-size:64px;line-height:1;white-space:nowrap">{esc(e['nombre'].upper())}</div>
+  <div data-ajusta="{cx - 90}" style="font-size:30px;letter-spacing:3px;color:{grey2};white-space:nowrap">{esc((e.get('dato') or '').upper())}</div>
+</div>
+<div class="abs" style="left:{cx - 6}px;top:{cy - 6}px;width:{cw + 12}px;height:{ch + 12}px;background:{col};clip-path:{CHAF}"></div>
+<div class="abs" style="left:{cx}px;top:{cy}px;width:{cw}px;height:{ch}px;background:#000"></div>
+<div class="abs" style="left:{cx}px;top:{cy + ch + 14}px;display:flex;align-items:center;gap:10px;font-size:32px;letter-spacing:2px">
+  <div style="width:16px;height:16px;background:{b['plataformas'][plat]['color']};clip-path:{CHAF_S}"></div>{esc(credit.upper())}
+</div>""", col)
+
+
 def topn_close(b: dict, texts: dict, n: int, dia, plays: list[dict]) -> str:
     red = _c(b, "acento")
     chips = "".join(

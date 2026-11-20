@@ -60,7 +60,8 @@ def retime_cmd(clip: str, spans: list[list[float]], out: str, fps: int) -> list[
 
 def segment_cmd(clip: str, start: float, d: float, card: str, voice: str, voice_dur: float, out: str,
                 recipe: dict, b: dict, *, cam=None, box=None, dark=False, game_vol=1.0,
-                fast=(), label: str | None = None) -> list[str]:
+                fast=(), label: str | None = None, subs=()) -> list[str]:
+    """One segment of the top N. `subs`: [(from, to, png)] in seconds of the segment, over the gameplay."""
     canvas, au = recipe["lienzo"], recipe["audio"]
     W, H, band, fps = canvas["ancho"], canvas["alto"], canvas["banda"], canvas["fps"]
     hb = H - band
@@ -77,18 +78,26 @@ def segment_cmd(clip: str, start: float, d: float, card: str, voice: str, voice_
     if cam:
         x, y, w, h = cam
         cx, cy, cw, ch = box
-        f += [f"[c]crop={w}:{h}:{x}:{y},scale={cw}:{ch},setsar=1[cam]", f"[b2][cam]overlay={cx}:{cy}[b3]"]
+        f += [f"[c]crop={w}:{h}:{x}:{y},scale={cw}:{ch},setsar=1[cam]", f"[{last}][cam]overlay={cx}:{cy}[b3]"]
         last = "b3"
     else:
         f.append("[c]nullsink")
     ins = ["-ss", f"{start}", "-t", f"{d}", "-i", clip, "-loop", "1", "-t", f"{d}", "-i", card, "-i", voice]
+    nxt = 3
     if fast and label:
         ins += ["-loop", "1", "-t", f"{d}", "-i", label]
         on = "+".join(f"between(t,{a:.2f},{z:.2f})" for a, z in fast)
-        f.append(f"[{last}][3:v]overlay=40:{band + 32}:enable='{on}'[rp]")
-        last = "rp"
+        f.append(f"[{last}][{nxt}:v]overlay=40:{band + 32}:enable='{on}'[rp]")
+        last, nxt = "rp", nxt + 1
     f.append(f"color=c={render.hex_ffmpeg(b['colores']['acento'])}:s={W}x{band}:d={sweep}:r={fps}[w]")
-    f.append(f"[{last}][w]overlay=x='-{W}+t*{2 * W / sweep:g}':y=0:enable='lt(t,{sweep})':eof_action=pass[v]")
+    f.append(f"[{last}][w]overlay=x='-{W}+t*{2 * W / sweep:g}':y=0:enable='lt(t,{sweep})':eof_action=pass[sw]")
+    last = "sw"
+    margin = recipe.get("subtitulos", {}).get("margen_abajo", 230)
+    for k, (a, z, png) in enumerate(subs):
+        ins += ["-loop", "1", "-t", f"{d}", "-i", png]
+        f.append(f"[{last}][{nxt}:v]overlay=(W-w)/2:H-h-{margin}:enable='between(t,{a},{z})'[s{k}]")
+        last, nxt = f"s{k}", nxt + 1
+    f.append(f"[{last}]null[v]")
     delay = au.get("voz_retardo", 0.25)
     ms = int(round(delay * 1000))
     f.append(f"[0:a]asetpts=PTS-STARTPTS,aresample=48000,volume='{game_vol}*if(between(t,0.15,{voice_dur + 0.45:.2f}),"
@@ -159,6 +168,12 @@ def build(cfg: dict, recipe: dict, b: dict, steps: render.Steps, work: str) -> d
                                "fuente": dict(zip(("plataforma", "login"), j["credito"].split(":", 1))),
                                "tarjeta": card[r]})
 
+    emotion = None
+    if cfg.get("emocion"):
+        steps.stage("La emoción del día", 86, 88)
+        emotion = emotion_segment(cfg, recipe, b, steps, work, cards_dir, texts, n, dia, voice_of, voices, card)
+        segments.append(emotion["segmento"])
+
     steps.stage("Cierre", 88, 92)
     vc, dc = voice_of(cfg["cierre"]["voz"], "cierre")
     voices[-1].update({k: cfg["cierre"].get(k) for k in ("texto", "toma", "tomas") if cfg["cierre"].get(k)})
@@ -179,7 +194,11 @@ def build(cfg: dict, recipe: dict, b: dict, steps: render.Steps, work: str) -> d
     loud = f"loudnorm=I={au['final_lufs']}:TP=-1.5:LRA=11"
     if music:
         music_path = catalog.music_file(b, music["archivo"])
-        fc = (render.music_chain(1, total, music, recipe.get("musica", {}), []) +
+        windows = []
+        if emotion and "emocion" in recipe.get("musica", {}).get("ducking_en", []):
+            t0 = sum(s["dur"] for s in segments[:segments.index(emotion["segmento"])])
+            windows = [(t0 + emotion["voz_dur"] + 0.45, t0 + emotion["segmento"]["dur"])]
+        fc = (render.music_chain(1, total, music, recipe.get("musica", {}), windows) +
               f";[0:a]aresample=48000[base];[base][mus]amix=inputs=2:normalize=0:duration=first,{loud}[a]")
         cmd = [config.FFMPEG_PATH, "-v", "error", "-y", "-i", joined, *render.music_inputs(music_path, music.get("desde", 0)),
                "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", *render.AAC, "-t", f"{total}", tmp_out]
@@ -196,8 +215,42 @@ def build(cfg: dict, recipe: dict, b: dict, steps: render.Steps, work: str) -> d
         parts.append({"tipo": s["parte"], "t0": round(t, 3), "t1": round(t + s["dur"], 3), "dur": s["dur"],
                       **({"clip": s["clip"], "desde": s["desde"]} if s.get("clip") else {})})
         t += s["dur"]
-    return {"video": final, "total": round(total, 3), "partes": parts,
-            "laminas": [{"ref": name, "t0": p["t0"], "t1": p["t1"], "fuente": card[key]}
-                        for (name, key), p in zip([("intro", "intro")] + [(f"j{r}", r) for r in order] + [("cierre", "cierre")], parts)],
-            "tramos": manifest_plays, "voces": voices,
-            "musica": render.music_record(music, music_path, recipe.get("musica", {}))}
+    slide_keys = {"intro": "intro", "cierre": "cierre", "emocion": "emocion", **{f"j{r}": r for r in order}}
+    result = {"video": final, "total": round(total, 3), "partes": parts,
+              "laminas": [{"ref": p["tipo"], "t0": p["t0"], "t1": p["t1"], "fuente": card[slide_keys[p["tipo"]]]}
+                          for p in parts],
+              "tramos": manifest_plays, "voces": voices,
+              "musica": render.music_record(music, music_path, recipe.get("musica", {}))}
+    if emotion:
+        part = next(p for p in parts if p["tipo"] == "emocion")
+        result["emocion"] = {**emotion["registro"], "t0": part["t0"], "t1": part["t1"]}
+    return result
+
+
+def emotion_kind(recipe: dict, tipo: str) -> dict:
+    kinds = recipe.get("emociones", {})
+    return kinds.get(str(tipo).lower()) or {"color": "#FF4655", "titulo": "LA EMOCIÓN"}
+
+
+def emotion_segment(cfg, recipe, b, steps, work, cards_dir, texts, n, dia, voice_of, voices, card) -> dict:
+    """«The emotion of the day» after #1: its card, a short voice over the game at 20 % and then the
+    clip with all its audio and its subtitles (top5_build.py)."""
+    e = cfg["emocion"]
+    kind = emotion_kind(recipe, e["tipo"])
+    card["emocion"] = cards.band_png(cards.topn_emotion(b, texts, n, dia, e, kind), cards_dir, "emocion")
+    clip = catalog.expand(e["clip"])
+    voice, voice_dur = voice_of(e["voz"], "emocion")
+    voices[-1].update({k: e.get(k) for k in ("texto", "toma", "tomas") if e.get(k)})
+    d = round(max(float(e["hasta"]) - float(e["desde"]), voice_dur + 1.0), 2)
+    words = timeline.load_words(os.path.join(config.FORMATS_FOLDER, b.get("groserias", "groserias_es.txt")))
+    subs = [(a, z, cards.sub_png(b, timeline.censor(text, words), cards_dir)) for a, z, text in e.get("subs") or []]
+    out = os.path.join(work, "08_emocion.mp4")
+    steps.run(segment_cmd(clip, float(e["desde"]), d, card["emocion"], voice, voice_dur, out, recipe, b,
+                          cam=e["cam"], box=e["cam_caja"], game_vol=e.get("juego", 1.0), subs=subs), d)
+    plat, login = e["credito"].split(":", 1)
+    return {"segmento": {"parte": "emocion", "archivo": out, "clip": clip, "desde": e["desde"], "dur": d},
+            "voz_dur": voice_dur,
+            "registro": {"tipo": str(e["tipo"]).lower(), "titulo": e.get("titulo") or kind["titulo"], "color": kind["color"],
+                         "nombre": e["nombre"], "dato": e.get("dato"), "clip": clip, "desde": e["desde"],
+                         "hasta": e["hasta"], "dur": d, "fuente": {"plataforma": plat, "login": login},
+                         "voz": voice, "subs": len(subs), "tarjeta": card["emocion"]}}

@@ -138,6 +138,25 @@ class Graphs(unittest.TestCase):
         self.assertNotIn("[cz]", diario._bottom_filter(dict(m, modo="camara"), r, B, r["lienzo"], 1, [], -2.0, 1.0,
                                                         [[1.0, 2.0]]))
 
+    def test_emotion_card_and_segment(self):
+        r = catalog.recipe("top_n")
+        e = {"tipo": "triste", "nombre": "Leviathan", "dato": "se quedó a una", "credito": "kick:levi",
+             "cam_caja": [626, 250, 414, 300]}
+        kind = top_n.emotion_kind(r, "TRISTE")
+        self.assertEqual(kind, {"color": "#5AA9E6", "titulo": "LA TRISTEZA"})
+        h = cards.topn_emotion(B, r["tarjetas"], 5, 4, e, kind)
+        for part in ("Y DE REGALO…", "LA TRISTEZA<br>DEL DÍA", "LEVIATHAN", "SE QUEDÓ A UNA", "KICK.COM/LEVI", "#5AA9E6"):
+            self.assertIn(part, h)
+        self.assertIn("EL TILT", cards.topn_emotion(B, r["tarjetas"], 5, 4, dict(e, tipo="tilt"),
+                                                    top_n.emotion_kind(r, "tilt")))
+        cmd = top_n.segment_cmd("c.mp4", 0, 9.0, "e.png", "v.mp3", 3.0, "o.mp4", r, B, cam=[60, 80, 400, 290],
+                                box=[626, 250, 414, 300], subs=[(5.5, 7.2, "s0.png"), (7.2, 9.0, "s1.png")])
+        g = cmd[cmd.index("-filter_complex") + 1]
+        self.assertIn("[sw][3:v]overlay=(W-w)/2:H-h-230:enable='between(t,5.5,7.2)'[s0]", g)
+        self.assertIn("[s0][4:v]overlay=(W-w)/2:H-h-230:enable='between(t,7.2,9.0)'[s1]", g)
+        self.assertIn("between(t,0.15,3.45),0.2,1)", g)        # the game at 20 % under the short voice
+        self.assertEqual(cmd.count("s0.png"), 1)
+
     def test_retime_graph(self):
         cmd = top_n.retime_cmd("c.mp4", [[0.0, 9.25, 1.0], [9.25, 13.5, 3.0], [13.5, 31.4, 1.0]], "o.mp4", 30)
         g = cmd[cmd.index("-filter_complex") + 1]
@@ -208,6 +227,10 @@ class Manifest(unittest.TestCase):
         path = manifest.write(data)
         self.assertEqual(path, os.path.join(tmp, "v.manifest.json"))
         self.assertEqual(manifest.read(path)["voces"][0]["toma"], "p1_t4")
+        self.assertNotIn("emocion", data)
+        result["emocion"] = {"tipo": "tilt", "nombre": "AlpaX", "t0": 31.9, "t1": 40.9}
+        data = manifest.build(cfg, catalog.recipe("top_n"), B, result, {"lufs": -16.5}, 10.0)
+        self.assertEqual(data["emocion"]["tipo"], "tilt")
 
 
 if __name__ == "__main__":

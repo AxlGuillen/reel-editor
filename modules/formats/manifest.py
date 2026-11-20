@@ -38,6 +38,7 @@ def build(cfg: dict, recipe: dict, brand: dict, result: dict, final: dict, elaps
         "tramos": result.get("tramos", []),
         "voces": result.get("voces", []),
         "musica": result.get("musica"),
+        **({"emocion": result["emocion"]} if result.get("emocion") else {}),
         "tiempos": {"render_s": round(elapsed, 1)},
     }
 

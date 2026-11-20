@@ -1,5 +1,6 @@
 """Fixed formats: time math, censor, ducking, speed spans and validation (no FFmpeg)."""
 import copy
+import json
 import os
 import shutil
 import tempfile
@@ -260,6 +261,58 @@ class Configs(unittest.TestCase):
         cfg["jugadas"][0]["rank"] = 2
         with self.assertRaisesRegex(ValueError, "puestos 1 a 5"):
             schema.validate_top_n(cfg, catalog.recipe("top_n"), self.b, check_files=False)
+
+
+class Emotion(unittest.TestCase):
+    def setUp(self):
+        self.b = catalog.brand("axelsine_valo")
+        self.r = catalog.recipe("top_n")
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        play = {"nombre": "A", "jugada": "ACE", "clip": "c.mp4", "voz": "v.mp3", "desde": 0, "hasta": 20,
+                "cam": [0, 0, 400, 300], "cam_caja": [600, 250, 400, 300], "categoria": "pro", "credito": "twitch:a"}
+        self.emo = {"tipo": "TILT", "nombre": "AlpaX", "dato": "se enojó", "credito": "twitch:alpax",
+                    "clip": os.path.join(self.tmp, "08_alpax_enfado.mp4"), "desde": 0, "hasta": 9,
+                    "cam": [60, 80, 400, 290], "cam_caja": [626, 250, 414, 300], "voz": "e.mp3",
+                    "subs": [[5.5, 7.2, "¡Qué mierda!"]]}
+        self.cfg = {"receta": "top_n", "salida": "x.mp4", "n": 1, "intro": {"voz": "i.mp3", "desde": 3},
+                    "cierre": {"voz": "c.mp3", "desde": 9}, "jugadas": [dict(play, rank=1)], "emocion": self.emo}
+
+    def check(self):
+        schema.validate_top_n(self.cfg, self.r, self.b, check_files=False)
+
+    def test_valid_and_types(self):
+        self.check()
+        self.assertEqual(set(self.r["emociones"]), {"tilt", "feliz", "triste", "sorpresa"})
+        self.emo["tipo"] = "rabia"
+        with self.assertRaisesRegex(ValueError, "emocion.tipo"):
+            self.check()
+
+    def test_fields(self):
+        self.emo.update(hasta=5, cam=[1, 2], credito="youtube:x")
+        with self.assertRaises(ValueError) as cm:
+            self.check()
+        msg = str(cm.exception)
+        for part in ("emocion.cam:", "emocion.credito", "emocion.subs[0]: termina en 7.2"):
+            self.assertIn(part, msg)
+
+    def diario(self, clip):
+        path = os.path.join(self.tmp, "diario.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"receta": "diario_banda", "bloques": [{"tipo": "voz", "archivo": "p1.wav"},
+                                                             {"tipo": "momento", "clip": "otro.mp4"}],
+                       "abajo": [{"en": [0, 0], "clip": clip}]}, fh)
+        return path
+
+    def test_rejects_a_clip_already_in_the_diario(self):
+        self.cfg["diario"] = self.diario(self.emo["clip"])
+        with self.assertRaisesRegex(ValueError, r"ya sale en el diario del día \(abajo\[0\]\)"):
+            self.check()
+        self.cfg["diario"] = self.diario(os.path.join(self.tmp, "distinto.mp4"))
+        self.check()
+        self.cfg["diario"] = os.path.join(self.tmp, "no-existe.json")
+        with self.assertRaisesRegex(ValueError, "diario: No existe"):
+            self.check()
 
 
 if __name__ == "__main__":
