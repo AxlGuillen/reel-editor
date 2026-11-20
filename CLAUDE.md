@@ -665,8 +665,10 @@ y los clips del día          jugadas) validada contra la receta
 
 **Los motores** (portados con los mismos filtros: las tarjetas, los créditos y los subtítulos salen idénticos píxel a píxel a los de los scripts):
 - **`diario`** (`diario_banda`, `diario_corto`). Tres pasadas:
-  1. **La banda** (1080×680 arriba): una pieza por lámina, desde su disparo hasta la siguiente. Una lámina es un mp4 del deck de Presentations (`laminas` = la carpeta exportada) o una **tarjeta** generada.
+  1. **La banda** (1080×680 arriba): una pieza por lámina, desde su disparo hasta la siguiente. Una lámina es un mp4 del deck de Presentations (`laminas` = la carpeta exportada), una **lámina propia** (la ruta absoluta de un .png o .mp4, p. ej. una hecha a mano) o una **tarjeta** generada. Las tarjetas dejan libres los primeros ~190 px de la banda, como las del Top N.
   2. **Abajo**: un tramo por clip, con la cámara del streamer en un recuadro del color de su categoría y la etiqueta de crédito. Si no dice `desde`, toma el momento más fuerte del audio (`timeline.peak_window`). Los **momentos** suenan con su audio a ganancia fija hasta `clips_lufs` (−19) y llevan subtítulos; el resto va a `vol_fondo` (7 %).
+     - **Zoom a la cámara** en los momentos (desde el 20/11, `diario_build.py`): en los dos picos de audio del clip (`timeline.zoom_peaks`: 0,5 s antes del pico y 1,6 s de largo, separados ≥ 3 s, ni en el primer 0,8 s ni en el último segundo) la cámara salta a 1000 px de ancho centrada arriba (y = 120), con borde del color de la categoría, y regresa.
+     - `"zooms": [[ini, fin]]` (segundos del clip) los fija a mano y `"zoom": false` los apaga. La geometría está en `receta.zoom`.
   3. **El final**: banda y abajo apiladas, la voz por partes (cada una en su segundo), la música con ducking en los momentos y `loudnorm` a `final_lufs` (−20).
 - **`top_n`**: intro (adelanto del #1, con el audio bajo), una pieza por jugada del N al 1 y el cierre. Cada pieza lleva:
   - la tarjeta en la banda, con grano animado y la cámara en su marco;
@@ -674,28 +676,35 @@ y los clips del día          jugadas) validada contra la receta
   - la voz al arranque, con el juego al 20 % mientras habla;
   - un barrido rojo de entrada.
 
+  **La emoción del día** (`emocion`, opcional, desde el 20/11, `top5_build.py`/`top5_tarjetas.py`) va después del #1 y antes del cierre:
+  - una tarjeta «Y DE REGALO… EL TILT / LA FELICIDAD / LA TRISTEZA / LA SORPRESA DEL DÍA», con los colores de `receta.emociones` (TILT `#FF7A3D`, FELIZ `#F2C14E`, TRISTE `#5AA9E6`, SORPRESA `#B489F0`), el nombre, un dato, la cámara en su caja y el crédito;
+  - al arranque, una voz corta con el juego al 20 %, y después el clip con todo su audio y sus subtítulos (a 230 px del borde, tapando groserías). Dura `max(hasta − desde, voz + 1 s)`.
+  - Con `"diario": <config del diario del día>`, la validación **rechaza** un clip de emoción que ya sale en ese diario (en un momento o en un tramo de abajo).
+  - **`cam_centro: [ini, fin]`** (segundos del clip): el streamer deja de jugar, así que el gameplay se desenfoca y oscurece y la cámara baja al centro del área de abajo a 1000 px, con entrada y salida en fundido de 0,3 s (`receta.cam_centro`). La cámara chica sigue en su caja de la tarjeta.
+
   Al final, `loudnorm` a −16 (y la música, si hay).
 
 **La receta** (`assets/formats/recipes/<id>.json`): `id`, `version` (texto; súbela al cambiar una regla, queda en cada manifest), `motor` (`diario` | `top_n`), `marca`, `lienzo` (`ancho`, `alto`, `fps`, `banda`), y lo del motor:
 - diario: `segmentos` admitidos (`voz`, `momento`), `tarjetas` admitidas, `audio` (`clips_lufs`, `final_lufs`, `vol_fondo`, `cola`), `abajo` (geometría de la cámara y el crédito), `subtitulos`, `musica` (`ducking_en`, `rampa`, `lufs`…).
-- top_n: `n`, `audio` (voz, juego bajo, extras de intro y cierre), `tramos` (`pct`, `rapido`, `corto`, `paso`) y `tarjetas` (los textos con `{n}` y `{dia}`).
+- top_n: `n`, `audio` (voz, juego bajo, extras de intro y cierre), `tramos` (`pct`, `rapido`, `corto`, `paso`), `tarjetas` (los textos con `{n}` y `{dia}`), `emociones` (color y título de cada tipo), `subtitulos` y `cam_centro`.
 
-Hoy hay tres: `diario_banda` (v2.1, el diario del día 4), `diario_corto` (v1.0: el mismo motor **sin** momentos, y con tarjetas y música) y `top_n` (v1.2).
+Hoy hay tres: `diario_banda` (v2.2, el diario; la 2.1 era la del día 4, sin zoom), `diario_corto` (v1.1: el mismo motor **sin** momentos, y con tarjetas y música) y `top_n` (v1.4, con la emoción y la cámara al centro).
 
 **La marca** (`assets/formats/brands/<id>.json`): `colores`, `categorias` (`{clave: {etiqueta, color}}`: Pro rojo, Elo alto morado, Casual turquesa), `plataformas` (color y dominio del crédito), `fuentes`, `textos.serie`, `fondo_svg`, `musica` (`carpeta`, `permitidas` = la playlist Creator-Safe de Riot, `credito`), `voz` (Fish: `reference_id`, `modelo`) y `groserias`.
 
 **La config de un video** (un JSON por video, junto a su material; `receta` dice cuál usa):
 - **diario**: `laminas` (carpeta del deck), `bloques`, `abajo`, `salida`, y opcionales `musica`, `fuente`, `cola`, `vol_fondo`, `trabajo`.
   - Un bloque es `{tipo: voz, archivo, texto, toma, tomas, laminas}` o `{tipo: momento, clip, desde, hasta, cam, cat, credito, subs, laminas}`.
-  - Una lámina es `[id, segundo dentro del bloque]` o `[{tarjeta: …}, segundo]`.
+  - Una lámina es `[id, segundo dentro del bloque]`, `["C:/…/propia.png" | ".mp4", segundo]` o `[{tarjeta: …}, segundo]`.
+  - Un momento acepta además `zoom` (bool) y `zooms` ([[ini, fin]]).
   - Cada tramo de `abajo` es `{en: [bloque, segundo], clip, cam, cat, credito, [desde | hasta_clip], [modo: camara]}`: dura hasta el siguiente o hasta el próximo momento (los momentos ocupan solos su ventana). Un hueco o un encime es un error, con los segundos.
-- **top_n**: `dia`, `intro {voz, desde}`, `jugadas [{rank, nombre, categoria, dato, jugada, credito, clip, desde, hasta, lentos, cam, cam_caja, voz, [tramos]}]`, `cierre {voz, desde}`, `salida`, `[musica]`.
+- **top_n**: `dia`, `intro {voz, desde}`, `jugadas [{rank, nombre, categoria, dato, jugada, credito, clip, desde, hasta, lentos, cam, cam_caja, voz, [tramos]}]`, `cierre {voz, desde}`, `salida`, `[musica]`, `[emocion {tipo, nombre, dato, credito, clip, desde, hasta, cam, cam_caja, voz, texto, subs, cam_centro}]` y `[diario]` (la config del diario del día, para no repetir el clip).
 - **Música:** `musica: {archivo, vol, desde}`. `archivo` es relativo a la carpeta de música de la marca y tiene que estar en su lista permitida. Va a −14 LUFS, se baja a `vol` (0,10–0,15) y se apaga con rampas de 0,4 s en los bloques de `ducking_en` (los momentos del diario).
 - **Subtítulos:** `subs: [[ini, fin, "texto"], …]` por clip, en segundos del clip. Las groserías de `groserias_es.txt` se tapan **en pantalla** («coño» → «c**o»); en la config van escritas tal cual.
 - **Tarjetas del diario** (`[{tarjeta: …}, segundo]`):
   - `tabla_top10 {categoria}`: necesita `fuente: {adaptador, hoy, ayer}` con las tablas guardadas.
   - `espacio_creador {jugador | nombre, datos, nota, foto}`: con `jugador` y `fuente`, el puesto, el récord y lo de hoy salen de la tabla.
-  - `agradecimientos {comentarios: [{nombre, texto, foto}], seguidores}`.
+  - `agradecimientos {titulo, comentarios: [{nombre, foto, texto, creador}]}` (también `gracias`): la de `herramientas\gracias.py`, idéntica píxel a píxel. Lleva hasta 4 comentarios, cada uno con su foto (o la inicial si no hay) y `@nombre`; los creadores van con borde y sello dorado «CREADOR».
   - `cierre_si_no {pregunta, [opciones]}`.
 
 **El manifest** (`<video>.manifest.json`, junto al video):
@@ -705,6 +714,8 @@ Hoy hay tres: `diario_banda` (v2.1, el diario del día 4), `diario_corto` (v1.0:
 - `partes` (cada parte con su t0/t1);
 - `laminas` (ref, tiempos, archivo o datos de la tarjeta);
 - `tramos` (clip, desde/hasta, si el desde salió del pico, la fuente `{plataforma, login}`, LUFS y ganancia de los momentos; en el Top N, la jugada con sus tramos y los segundos rápidos);
+- en los momentos, `zooms` y `zoom_por` (`picos` o `config`), o `zoom: false`; en las láminas propias, `propia: true`;
+- `emocion` (tipo, título, color, nombre, dato, clip, desde/hasta, fuente, voz, subtítulos, `cam_centro` y sus t0/t1 en el video);
 - `voces` (archivo, texto, toma, tomas, duración, LUFS);
 - `musica` (pista, vol, desde) y el tiempo de render.
 
