@@ -1,0 +1,34 @@
+{
+  "id": "axelsine_valo",
+  "nombre": "Axelsine Valorant (@axelsine.valo)",
+  "colores": {
+    "fondo": "#0F1923",
+    "acento": "#FF4655",
+    "luz": "#ECE8E1",
+    "gris": "#5B6B78",
+    "gris2": "#8A9AA8",
+    "panel": "#16222D",
+    "panel2": "#22313D",
+    "sube": "#3DDC84"
+  },
+  "categorias": {
+    "pro": {"etiqueta": "PRO", "color": "#FF4655"},
+    "elo": {"etiqueta": "ELO ALTO", "color": "#B489F0"},
+    "casual": {"etiqueta": "CASUAL", "color": "#3DD6C6"}
+  },
+  "plataformas": {
+    "twitch": {"color": "#9146FF", "dominio": "twitch.tv"},
+    "kick": {"color": "#53FC18", "dominio": "kick.com"}
+  },
+  "fuentes": {"titulo": "Bebas Neue", "subtitulos": "Montserrat"},
+  "textos": {"serie": "SOLOQ VALORANT"},
+  "fondo_svg": "contornos.svg",
+  "musica": {
+    "carpeta": "~/Videos/SoloQ Valorant/musica",
+    "permitidas": "~/Videos/SoloQ Valorant/musica-creator-safe.txt",
+    "credito": "Courtesy of Riot Games"
+  },
+  "voz": {"proveedor": "fish", "nombre": "El Dui", "reference_id": "37d28ffbfe0b483da35fef6c72ad70a6",
+          "modelo": "s2.1-pro-free"},
+  "groserias": "groserias_es.txt"
+}

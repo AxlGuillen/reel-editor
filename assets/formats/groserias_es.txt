@@ -1,0 +1,28 @@
+# Palabras que los subtítulos tapan en pantalla (la primera y la última letra se ven: «coño» → «c**o»).
+# Una por renglón, en minúsculas; también tapa el plural y las variantes con -s. Las líneas con # se ignoran.
+coño
+joder
+jodido
+jodida
+puta
+puto
+putada
+mierda
+cabrón
+cabrona
+gilipollas
+hostia
+hostias
+polla
+cojones
+carajo
+verga
+pendejo
+pendeja
+chingada
+chingar
+chingado
+mamón
+cagada
+culero
+pinche

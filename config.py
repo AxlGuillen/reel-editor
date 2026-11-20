@@ -105,6 +105,15 @@ INSIGHTS_DB = os.environ.get("REELFORGE_INSIGHTS_DB") or os.path.join(
 HIGHLIGHTS_FOLDER = os.environ.get("REELFORGE_HIGHLIGHTS_FOLDER") or os.path.join(
     os.path.expanduser("~"), "Videos", "ReelForge", "Highlights")
 
+# Fixed formats (modules/formats): the recipes, brands and card templates are persistent
+# and versioned (assets/formats); the work folders of each render are temporary.
+FORMATS_FOLDER = os.path.join(ASSETS_FOLDER, "formats")
+FORMATS_CACHE = os.path.join(BASE_DIR, "cache", "formats")
+# The .env that holds FISH_API_KEY for the voices (read, never printed or logged).
+# Override: REELFORGE_FISH_ENV.
+FISH_ENV_FILE = os.environ.get("REELFORGE_FISH_ENV") or os.path.join(
+    os.path.dirname(BASE_DIR), "presentacion-diego", ".env")
+
 # Storage view (modules/storage): what it measures and may delete. Claude's scratchpads
 # are only measured (they may belong to a session that is still running).
 CLAUDE_TEMP_FOLDER = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Temp", "claude")

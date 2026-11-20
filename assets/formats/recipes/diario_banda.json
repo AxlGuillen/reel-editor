@@ -1,0 +1,18 @@
+{
+  "id": "diario_banda",
+  "version": "2.1",
+  "nombre": "Diario con banda",
+  "motor": "diario",
+  "marca": "axelsine_valo",
+  "descripcion": "Banda de láminas arriba (cada una entra en su palabra), recopilatorio sincronizado abajo con la cámara del streamer y su crédito, voz por partes y los clips del momento del día en medio, con su audio y subtítulos.",
+  "lienzo": {"ancho": 1080, "alto": 1920, "fps": 30, "banda": 680},
+  "segmentos": ["voz", "momento"],
+  "requiere": ["voz"],
+  "tarjetas": ["tabla_top10", "espacio_creador", "agradecimientos", "cierre_si_no"],
+  "audio": {"clips_lufs": -19, "final_lufs": -20, "vol_fondo": 0.07, "cola": 0.5,
+            "ganancia_min": -10, "ganancia_max": 18},
+  "abajo": {"cam_ancho": 420, "cam_ancho_momento": 560, "cam_x": 24, "cam_y": 110, "borde": 4,
+            "credito_sep": 14, "camara_grande_ancho": 1000},
+  "subtitulos": {"margen_abajo": 170},
+  "musica": {"ducking_en": ["momento"], "rampa": 0.4, "vol": 0.12, "lufs": -14, "fade_in": 1.0, "fade_out": 1.5}
+}

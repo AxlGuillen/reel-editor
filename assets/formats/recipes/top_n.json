@@ -1,0 +1,17 @@
+{
+  "id": "top_n",
+  "version": "1.2",
+  "nombre": "Top N jugadas",
+  "motor": "top_n",
+  "marca": "axelsine_valo",
+  "descripcion": "Ranking del N al 1: tarjeta en la banda con la cámara del streamer en su marco, la jugada completa abajo (acción a 1×, tiempos muertos acelerados con etiqueta) y la voz al arranque de cada jugada.",
+  "n": 5,
+  "lienzo": {"ancho": 1080, "alto": 1920, "fps": 30, "banda": 680},
+  "audio": {"final_lufs": -16, "voz_vol": 1.35, "voz_retardo": 0.25, "juego_bajo": 0.2,
+            "juego_intro": 0.5, "juego_cierre": 0.4, "intro_extra": 0.7, "cierre_extra": 1.0},
+  "tramos": {"pct": 80, "rapido": 3, "corto": 16, "paso": 0.25},
+  "tarjetas": {"titulo": "TOP {n} JUGADAS", "dia": "DÍA {dia}", "intro_titulo": "TOP {n}",
+               "intro_sub": "JUGADAS DEL DÍA {dia}", "cierre": "¿CUÁL FUE LA MEJOR?",
+               "cierre_sub": "COMENTA EL NÚMERO", "grano": 6, "barrido": 0.3},
+  "musica": {"ducking_en": [], "rampa": 0.4, "vol": 0.12, "lufs": -14, "fade_in": 1.0, "fade_out": 1.5}
+}

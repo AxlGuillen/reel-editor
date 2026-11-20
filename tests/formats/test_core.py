@@ -1,0 +1,214 @@
+"""Fixed formats: time math, censor, ducking, speed spans and validation (no FFmpeg)."""
+import copy
+import os
+import shutil
+import tempfile
+import unittest
+
+import numpy as np
+
+from modules.formats import catalog, schema, timeline
+
+VOICE = {"tipo": "voz", "archivo": "p1.wav"}
+
+
+def momento(desde=10.0, hasta=22.0, **kw):
+    return {"tipo": "momento", "clip": "m.mp4", "desde": desde, "hasta": hasta, "cam": [0, 0, 400, 300],
+            "cat": "pro", "credito": "twitch:alguien", **kw}
+
+
+def span(bi, off, clip="c.mp4", **kw):
+    return {"en": [bi, off], "clip": clip, "cam": [0, 0, 400, 300], "cat": "pro", "credito": "twitch:x", **kw}
+
+
+class DiarioTimeline(unittest.TestCase):
+    def setUp(self):
+        self.blocks = [dict(VOICE, laminas=[["portada", 0], ["a", 5.1]]),
+                       momento(laminas=[["clip-m", 0]]),
+                       dict(VOICE, archivo="p2.wav", laminas=[["b", 0], ["c", 3.0]])]
+        self.durs = {0: 20.0, 2: 10.0}
+
+    def test_blocks_and_total(self):
+        tl = timeline.diario(self.blocks, self.durs, [span(0, 0), span(0, 12), span(2, 0)], cola=0.5)
+        self.assertEqual([(b["t0"], b["t1"]) for b in tl["blocks"]], [(0, 20), (20, 32), (32, 42)])
+        self.assertEqual(tl["total"], 42.5)
+
+    def test_laminas_from_trigger_to_next(self):
+        tl = timeline.diario(self.blocks, self.durs, [span(0, 0), span(2, 0)], cola=0.5)
+        got = [(l["ref"], l["t0"], l["t1"]) for l in tl["laminas"]]
+        self.assertEqual(got, [("portada", 0, 5.1), ("a", 5.1, 20.0), ("clip-m", 20.0, 32.0),
+                               ("b", 32.0, 35.0), ("c", 35.0, 42.5)])
+
+    def test_bottom_spans_and_momento_window(self):
+        tl = timeline.diario(self.blocks, self.durs, [span(0, 0, desde=2), span(0, 12), span(2, 0)], cola=0.5)
+        got = [(a["kind"], a["t0"], a["t1"]) for a in tl["abajo"]]
+        self.assertEqual(got, [("tramo", 0, 12.0), ("tramo", 12.0, 20.0), ("momento", 20.0, 32.0),
+                               ("tramo", 32.0, 42.5)])
+        self.assertEqual(tl["abajo"][0]["desde"], 2)
+        self.assertIsNone(tl["abajo"][1]["desde"])              # the renderer finds the peak
+        self.assertEqual(tl["abajo"][2]["desde"], 10.0)         # the momento's own second
+
+    def test_lead_in_ends_where_the_clip_says(self):
+        tl = timeline.diario(self.blocks, self.durs, [span(0, 0), span(0, 15, hasta_clip=10.0), span(2, 0)], 0.5)
+        lead = tl["abajo"][1]
+        self.assertEqual((lead["t0"], lead["t1"]), (15.0, 20.0))
+        self.assertEqual(lead["desde"], 5.0)
+
+    def test_gap_and_overlap_are_errors(self):
+        with self.assertRaisesRegex(ValueError, "hueco"):
+            timeline.diario(self.blocks, self.durs, [span(0, 0), span(2, 2)], 0.5)
+        with self.assertRaisesRegex(ValueError, "segundo 0"):
+            timeline.diario(self.blocks, self.durs, [span(0, 3), span(2, 0)], 0.5)
+        with self.assertRaisesRegex(ValueError, "dentro del momento"):
+            timeline.diario(self.blocks, self.durs, [span(0, 0), span(1, 3), span(2, 0)], 0.5)
+
+    def test_peak_window(self):
+        db = np.full(40, -60.0)
+        db[20:24] = -10.0                                       # loud around 5–6 s (step 0.25)
+        start = timeline.peak_window(db, 0.25, 4.0, 10.0)
+        self.assertAlmostEqual(start, 5.5 - 0.65 * 4, places=2)            # smoothed peak at 5.5 s
+        self.assertEqual(timeline.peak_window(db, 0.25, 9.5, 10.0), 0.0)   # clipped to the start
+        late = np.full(40, -60.0)
+        late[36:40] = -10.0                                     # loud at the very end
+        self.assertEqual(timeline.peak_window(late, 0.25, 4.0, 10.0), 6.0)  # clipped to the end
+
+
+class TopN(unittest.TestCase):
+    def test_short_play_is_whole(self):
+        self.assertEqual(timeline.speed_spans(np.zeros(10), 0, 12), [[0, 12, 1.0]])
+
+    def test_action_slow_rest_fast(self):
+        step, a, b = 0.25, 0.0, 40.0
+        db = np.random.default_rng(1).uniform(-62, -58, int((b - a) / step))   # room noise
+        db[int(25 / step):int(26 / step)] = -5.0               # one burst at 25 s
+        spans = timeline.speed_spans(db, a, b, step=step, pct=98, fast=3.0, slow=[[5, 8]])
+        timeline.validate_spans(spans, a, b)
+        speed_at = lambda t: next(v for x, y, v in spans if x <= t < y)
+        self.assertEqual(speed_at(0.5), 1.0)                   # first second
+        self.assertEqual(speed_at(6.0), 1.0)                   # slow range seen by eye
+        self.assertEqual(speed_at(15.0), 3.0)                  # walking
+        self.assertEqual(speed_at(24.0), 1.0)                  # 2 s before the burst
+        self.assertEqual(speed_at(39.0), 1.0)                  # last 3 s
+
+    def test_retimed(self):
+        dur, fast = timeline.retimed([[0, 9.25, 1.0], [9.25, 13.5, 3.0], [13.5, 31.4, 1.0]])
+        self.assertAlmostEqual(dur, 9.25 + 4.25 / 3 + 17.9, places=3)
+        self.assertEqual(fast, [(9.25, round(9.25 + 4.25 / 3, 3))])
+
+    def test_validate_spans(self):
+        with self.assertRaisesRegex(ValueError, "contiguos"):
+            timeline.validate_spans([[0, 5, 1], [6, 10, 3]], 0, 10)
+        with self.assertRaisesRegex(ValueError, "completa"):
+            timeline.validate_spans([[1, 10, 1]], 0, 10)
+
+
+class Music(unittest.TestCase):
+    def test_duck_values(self):
+        w = [(10.0, 20.0)]
+        self.assertAlmostEqual(timeline.duck_value(0.12, w, 0.4, 5.0), 0.12)
+        self.assertAlmostEqual(timeline.duck_value(0.12, w, 0.4, 15.0), 0.0)
+        self.assertAlmostEqual(timeline.duck_value(0.12, w, 0.4, 9.8), 0.06)   # halfway down the ramp
+        self.assertAlmostEqual(timeline.duck_value(0.12, w, 0.4, 20.6), 0.12)
+
+    def test_duck_expr_shape(self):
+        self.assertEqual(timeline.duck_expr(0.1, []), "0.1")
+        e = timeline.duck_expr(0.1, [(10, 20), (30, 40)], 0.4)
+        self.assertEqual(e.count("clip("), 2)
+        self.assertIn("(t-9.600)/0.4", e)
+        self.assertIn("(20.400-t)/0.4", e)
+
+    def test_music_must_be_allowed_and_inside_its_folder(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        os.makedirs(os.path.join(tmp, "musica"))
+        lst = os.path.join(tmp, "lista.txt")
+        with open(lst, "w", encoding="utf-8") as fh:
+            fh.write("01|RENEGADE|2:42|1|Hip-hop|https://x\n02|CLAIM IT|3:13|1|Electronic|https://y\n")
+        b = {"id": "t", "musica": {"carpeta": os.path.join(tmp, "musica"), "permitidas": lst}}
+        self.assertTrue(catalog.music_file(b, "RENEGADE.mp3").endswith("RENEGADE.mp3"))
+        self.assertTrue(catalog.music_file(b, "Claim It.mp3"))
+        with self.assertRaisesRegex(ValueError, "permitidas"):
+            catalog.music_file(b, "otra cancion.mp3")
+        with self.assertRaisesRegex(ValueError, "dentro de"):
+            catalog.music_file(b, os.path.join("..", "RENEGADE.mp3"))
+
+
+class Censor(unittest.TestCase):
+    words = ["coño", "joder", "puta"]
+
+    def test_masks_keep_first_and_last(self):
+        self.assertEqual(timeline.censor("¿Qué coño es este lobby?", self.words), "¿Qué c**o es este lobby?")
+        self.assertEqual(timeline.censor("JODER, hermano", self.words), "J***R, hermano")
+        self.assertEqual(timeline.censor("putas", self.words), "p***s")
+
+    def test_whole_words_only(self):
+        self.assertEqual(timeline.censor("computadora disputa", self.words), "computadora disputa")
+
+    def test_brand_list_loads(self):
+        words = timeline.load_words(os.path.join(catalog.folder(""), "groserias_es.txt"))
+        self.assertIn("coño", words)
+        self.assertFalse(any(w.startswith("#") for w in words))
+
+
+class Recipes(unittest.TestCase):
+    def test_shipped_recipes_are_valid(self):
+        ids = [r["id"] for r in catalog.listing(catalog.RECIPES)]
+        self.assertTrue({"diario_banda", "diario_corto", "top_n"} <= set(ids))
+        for ident in ids:
+            schema.validate_recipe(catalog.recipe(ident))
+
+    def test_bad_recipe(self):
+        r = copy.deepcopy(catalog.recipe("diario_banda"))
+        r["motor"] = "otro"
+        r["segmentos"] = ["voz", "baile"]
+        with self.assertRaises(ValueError) as cm:
+            schema.validate_recipe(r)
+        self.assertIn("motor desconocido", str(cm.exception))
+
+    def test_names_cannot_escape(self):
+        with self.assertRaisesRegex(ValueError, "inválido"):
+            catalog.recipe("../brands/axelsine_valo")
+
+
+class Configs(unittest.TestCase):
+    def setUp(self):
+        self.b = catalog.brand("axelsine_valo")
+        self.cfg = {"receta": "diario_banda", "salida": "x.mp4", "laminas": "deck",
+                    "bloques": [dict(VOICE, laminas=[["portada", 0]]), momento(subs=[[0, 1, "hola"]]),
+                                dict(VOICE, archivo="p2.wav", laminas=[[{"tarjeta": "cierre_si_no"}, 0]])],
+                    "abajo": [span(0, 0), span(2, 0)]}
+
+    def test_valid_diario(self):
+        schema.validate_diario(self.cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
+
+    def test_short_diario_rejects_momentos(self):
+        with self.assertRaisesRegex(ValueError, "no admite bloques «momento»"):
+            schema.validate_diario(self.cfg, catalog.recipe("diario_corto"), self.b, check_files=False)
+
+    def test_collects_every_problem(self):
+        cfg = copy.deepcopy(self.cfg)
+        cfg["bloques"][1]["cat"] = "oro"
+        cfg["bloques"][1]["credito"] = "youtube:x"
+        cfg["bloques"][1]["subs"] = [[0, 30, "largo"]]
+        cfg["abajo"][0]["cam"] = [0, 0]
+        with self.assertRaises(ValueError) as cm:
+            schema.validate_diario(cfg, catalog.recipe("diario_banda"), self.b, check_files=False)
+        msg = str(cm.exception)
+        for part in ("categoría", "plataforma «youtube»", "subs[0]", "abajo[0].cam"):
+            self.assertIn(part, msg)
+
+    def test_top_n_ranks(self):
+        play = {"nombre": "A", "jugada": "ACE", "clip": "c.mp4", "voz": "v.mp3", "desde": 0, "hasta": 20,
+                "cam": [0, 0, 400, 300], "cam_caja": [600, 250, 400, 300], "categoria": "pro",
+                "credito": "twitch:a"}
+        cfg = {"receta": "top_n", "salida": "x.mp4", "intro": {"voz": "i.mp3", "desde": 3},
+               "cierre": {"voz": "c.mp3", "desde": 9},
+               "jugadas": [dict(play, rank=r) for r in (1, 2, 3, 4, 5)]}
+        schema.validate_top_n(cfg, catalog.recipe("top_n"), self.b, check_files=False)
+        cfg["jugadas"][0]["rank"] = 2
+        with self.assertRaisesRegex(ValueError, "puestos 1 a 5"):
+            schema.validate_top_n(cfg, catalog.recipe("top_n"), self.b, check_files=False)
+
+
+if __name__ == "__main__":
+    unittest.main()
