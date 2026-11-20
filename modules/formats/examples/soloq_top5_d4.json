@@ -1,0 +1,289 @@
+{
+ "receta": "top_n",
+ "titulo": "Top 5 jugadas del día 4",
+ "dia": 4,
+ "n": 5,
+ "intro": {
+  "voz": "C:/Users/axl15/Videos/SoloQ Valorant/Top5 Dia 04/voz/0_intro.mp3",
+  "texto": "Las cinco mejores jugadas del día cuatro del solo kiu de Valórant",
+  "desde": 36.0
+ },
+ "jugadas": [
+  {
+   "rank": 5,
+   "nombre": "AlpaX",
+   "categoria": "pro",
+   "dato": "16.º · 32/32 con Hush",
+   "jugada": "Clutch",
+   "credito": "twitch:alpax",
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips-top5/15_alpax_clutch-best-soloq-challenge.mp4",
+   "desde": 0.0,
+   "hasta": 31.4,
+   "lentos": [
+    [
+     2,
+     9
+    ],
+    [
+     16,
+     31.4
+    ]
+   ],
+   "cam": [
+    60,
+    80,
+    400,
+    290
+   ],
+   "cam_caja": [
+    626,
+    250,
+    414,
+    300
+   ],
+   "voz": "C:/Users/axl15/Videos/SoloQ Valorant/Top5 Dia 04/voz/5_alpax.mp3",
+   "texto": "Número cinco Álpax el que nos comentó se queda último en pie y saca el clutch",
+   "tramos": [
+    [
+     0.0,
+     9.25,
+     1.0
+    ],
+    [
+     9.25,
+     13.5,
+     3.0
+    ],
+    [
+     13.5,
+     31.4,
+     1.0
+    ]
+   ]
+  },
+  {
+   "rank": 4,
+   "nombre": "The akaleina",
+   "categoria": "elo",
+   "dato": "5.ª de Elo alto",
+   "jugada": "4K y clutch con Skye",
+   "credito": "twitch:theakaleina",
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips-top5/09_theakaleina_4k-skye.mp4",
+   "desde": 18.0,
+   "hasta": 58.5,
+   "lentos": [
+    [
+     21,
+     28
+    ],
+    [
+     32,
+     39
+    ],
+    [
+     50,
+     58.5
+    ]
+   ],
+   "cam": [
+    4,
+    206,
+    466,
+    270
+   ],
+   "cam_caja": [
+    600,
+    250,
+    440,
+    254
+   ],
+   "voz": "C:/Users/axl15/Videos/SoloQ Valorant/Top5 Dia 04/voz/4_akaleina.mp3",
+   "texto": "Número cuatro De Akaleina desde Elo alto mete cuatro con Skai y se lleva el clutch",
+   "tramos": [
+    [
+     18.0,
+     19.0,
+     1.0
+    ],
+    [
+     19.0,
+     21.0,
+     3.0
+    ],
+    [
+     21.0,
+     28.25,
+     1.0
+    ],
+    [
+     28.25,
+     30.75,
+     3.0
+    ],
+    [
+     30.75,
+     39.25,
+     1.0
+    ],
+    [
+     39.25,
+     50.0,
+     3.0
+    ],
+    [
+     50.0,
+     58.5,
+     1.0
+    ]
+   ]
+  },
+  {
+   "rank": 3,
+   "nombre": "Morthe1",
+   "categoria": "pro",
+   "dato": "19.º de la Pro",
+   "jugada": "ACE",
+   "credito": "twitch:morthe1",
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips-top5/168_morthe1_ace.mp4",
+   "desde": 0.0,
+   "hasta": 22.0,
+   "lentos": [
+    [
+     3,
+     11
+    ],
+    [
+     16,
+     22
+    ]
+   ],
+   "cam": [
+    40,
+    76,
+    350,
+    254
+   ],
+   "cam_caja": [
+    627,
+    250,
+    413,
+    300
+   ],
+   "voz": "C:/Users/axl15/Videos/SoloQ Valorant/Top5 Dia 04/voz/3_morthe.mp3",
+   "texto": "Número tres Mórte uan, y aquí un éis completo en veinte segundos",
+   "tramos": [
+    [
+     0.0,
+     22.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "rank": 2,
+   "nombre": "Franluque",
+   "categoria": "casual",
+   "dato": "2.º de Casual",
+   "jugada": "ACE con Hush",
+   "credito": "kick:franluque10",
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips-top5/344_franluque10_ace-2.mp4",
+   "desde": 0.0,
+   "hasta": 19.5,
+   "lentos": [
+    [
+     5,
+     19.5
+    ]
+   ],
+   "cam": [
+    4,
+    0,
+    480,
+    350
+   ],
+   "cam_caja": [
+    629,
+    250,
+    411,
+    300
+   ],
+   "voz": "C:/Users/axl15/Videos/SoloQ Valorant/Top5 Dia 04/voz/2_franluque.mp3",
+   "texto": "Número dos Fran Luque segundo de Casual y se limpia a los cinco con Jash",
+   "tramos": [
+    [
+     0.0,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     5.0,
+     3.0
+    ],
+    [
+     5.0,
+     19.5,
+     1.0
+    ]
+   ]
+  },
+  {
+   "rank": 1,
+   "nombre": "Horcus",
+   "categoria": "pro",
+   "dato": "11.º · otra vez el #1",
+   "jugada": "ACE con Chamber",
+   "credito": "twitch:horcus",
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips-top5/104_horcus_horcus-ace-vamos-soloqchallenge.mp4",
+   "desde": 16.0,
+   "hasta": 45.8,
+   "lentos": [
+    [
+     22,
+     29
+    ],
+    [
+     32,
+     45.8
+    ]
+   ],
+   "cam": [
+    0,
+    330,
+    400,
+    300
+   ],
+   "cam_caja": [
+    634,
+    250,
+    406,
+    300
+   ],
+   "voz": "C:/Users/axl15/Videos/SoloQ Valorant/Top5 Dia 04/voz/1_horcus.mp3",
+   "texto": "Y el número uno otra vez es mi Órcus. No volvió al top cinco, pero se avienta otro éis completo con Chéimber",
+   "tramos": [
+    [
+     16.0,
+     17.0,
+     1.0
+    ],
+    [
+     17.0,
+     22.0,
+     3.0
+    ],
+    [
+     22.0,
+     45.8,
+     1.0
+    ]
+   ]
+  }
+ ],
+ "cierre": {
+  "voz": "C:/Users/axl15/Videos/SoloQ Valorant/Top5 Dia 04/voz/9_cierre_b.mp3",
+  "texto": null,
+  "desde": 40.5
+ },
+ "salida": "C:/Users/axl15/Videos/SoloQ Valorant/Top5 Dia 04/render/Reel - Top 5 jugadas dia 4 (ReelForge).mp4"
+}

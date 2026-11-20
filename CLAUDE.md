@@ -38,6 +38,7 @@ reel-editor/
 │   ├── font_licenses/          ← licencias OFL de las fuentes (fuera de fonts/ a propósito)
 │   ├── luts/                   ← LUTs .cube para la gradación de los edits (opcionales)
 │   ├── overlays/               ← light leaks, brasas, texturas para el efecto `overlay` (los pone Axl)
+│   ├── formats/                ← recetas (recipes/), marcas (brands/) y groserías de los formatos fijos
 │   └── vocab.json              ← correcciones de nombres en los subtítulos de Ibai (mal oído → correcto)
 │
 ├── modules/                    ← Cada feature es un módulo independiente
@@ -66,7 +67,9 @@ reel-editor/
 │   ├── xcapture/               ← tuits de x.com como tarjetas PNG transparentes (CLI; el uso en los videos está por definir)
 │   ├── pasarela/               ← PIPELINE: video narrado de punta a punta (banda del deck + gameplay vertical
 │                                 + clips), operado por Claude con JSON; highlights de Insights Capture
-│   └── storage/                ← Almacenamiento: cuánto ocupa cada área y limpieza en dos fases (no procesa video)
+│   ├── storage/                ← Almacenamiento: cuánto ocupa cada área y limpieza en dos fases (no procesa video)
+│   └── formats/                ← FORMATOS FIJOS: recetas + marcas + fuentes de datos → render con manifest
+│                                 (diario con banda, Top N; el SoloQ de VALORANT es la primera cuenta)
 │
 │   Cada módulo que procesa video tiene los mismos tres archivos:
 │       routes.py      ← Blueprint Flask con sus endpoints
@@ -86,7 +89,7 @@ reel-editor/
 ├── tests/                      ← unittest (sin pytest): python -m unittest discover -s tests -t .
 │   ├── synthetic.py            ← canciones y videos sintéticos (tempo y cortes conocidos)
 │   ├── competitivo/            ← detección de peleas (fixture real), layout, sincronía, validación, edit
-│   └── beatmap/ editing/ anime_edit/ montage/ studio/ motion/ pasarela/ storage/ (motion/pairs.json: la verdad de las 10 parejas)
+│   └── beatmap/ editing/ anime_edit/ montage/ studio/ motion/ pasarela/ storage/ formats/ (motion/pairs.json: la verdad de las 10 parejas)
 │
 ├── core/
 │   ├── ffmpeg_runner.py        ← Único lugar que ejecuta FFmpeg + helpers ffprobe
@@ -632,6 +635,154 @@ POST /api/pasarela/highlight    JSON {grabacion, antes, despues, eventos, [salid
 
 **Cómo lo opera Claude:** `GET /recordings` para elegir la partida → `POST /process` con el deck exportado (`node tools/laminas.mjs creator/<deck>`, y `--banda=arriba` si va arriba) → poll de `/status` → leer el `/report` (sobre todo `sin_colocar`, `avisos` y `alineacion`) y revisar cuadros sueltos. **El video final va siempre a `EDITS_FOLDER`** (o a la carpeta del proyecto que diga Axl), nunca se queda en el scratchpad de la sesión; al terminar el trabajo se borran del scratchpad los renders intermedios grandes (> 100 MB): una sesión llegó a dejar 11 GB. Tests: `tests/pasarela/` (alineado, pausas, ventanas, base de Insights sin escribir, tramos de banda, geometría y una corrida entera sobre archivos sintéticos con Whisper simulado).
 
+### 14. formats — `/api/formats` (Formatos fijos: recetas, marcas y fuentes)
+
+La herramienta con la que Claude arma los videos de **formato fijo**: los mismos todos los días, con material nuevo. Empezó con los del SoloQ Challenge de VALORANT (`@axelsine.valo`, 19/11/2026), portando los scripts de `Videos\SoloQ Valorant\herramientas\` (siguen ahí; no se borraron), pero no es un módulo del SoloQ: **una cuenta, un torneo o un juego nuevo es una receta, una marca o un adaptador nuevo, no código nuevo**. El porqué de cada pieza del formato está en el PKB (`metodologia/experimentos/2026-11-cuenta-valorant-soloq.md`).
+
+Tres capas que no se conocen entre sí:
+
+```
+fuentes (adaptadores)      formatos (recetas + marca)            render + registro
+tabla de hoy, la de ayer ─→ config del video (bloques, tramos,  ─→ motor diario | top_n ─→ video + manifest
+y los clips del día          jugadas) validada contra la receta
+```
+
+| Archivo | Qué hace |
+|---|---|
+| `catalog.py` | Carga recetas y marcas de `assets/formats/`; la música permitida de la marca (carpeta + lista) |
+| `schema.py` | Valida la receta y la config de un video; junta **todos** los problemas en un solo mensaje |
+| `timeline.py` | **Puro:** tiempos del diario (partes, láminas, tramos de abajo), tramos rápidos/lentos de una jugada, expresión del ducking, censura de groserías |
+| `cards.py` | Tarjetas en HTML dibujadas con Chrome/Edge sin interfaz (créditos, subtítulos, las del Top N y las del diario), cacheadas por contenido |
+| `audio.py` | Lo que se mide: duración, LUFS de un tramo, envolvente RMS (todo por `core/ffmpeg_runner`) |
+| `voice.py` | Voces con Fish (la voz y el modelo de la marca) y palabras con tiempos (Whisper, la caché de modelos de subtitles) |
+| `render.py` | Lo común del render: flags del encoder, pasos con progreso, concat, `atempo`, la cadena de la música |
+| `engines/diario.py` · `engines/top_n.py` | Los dos motores (ver abajo) |
+| `manifest.py` · `processor.py` | El manifest junto al video y el render de una config (lo usan el CLI y la UI) |
+| `sources/` | Adaptadores de datos: `base.py` (la interfaz y el diff), `soloqvalorant.py` |
+| `routes.py` · `__main__.py` | La API de la UI y el CLI, equivalentes |
+
+**Lo persistente** está en `assets/formats/`: `recipes/*.json`, `brands/<marca>.json` (+ `brands/<marca>/`, sus assets: `contornos.svg`) y `groserias_es.txt`. Los trabajos de cada render van a `cache/formats/work/` (temporales; Almacenamiento no los lista todavía). La clave de Fish se lee de `config.FISH_ENV_FILE` (el `.env` de presentacion-diego) solo al generar voces y nunca se imprime ni se guarda.
+
+**Los motores** (portados con los mismos filtros: las tarjetas, los créditos y los subtítulos salen idénticos píxel a píxel a los de los scripts):
+- **`diario`** (`diario_banda`, `diario_corto`). Tres pasadas:
+  1. **La banda** (1080×680 arriba): una pieza por lámina, desde su disparo hasta la siguiente. Una lámina es un mp4 del deck de Presentations (`laminas` = la carpeta exportada) o una **tarjeta** generada.
+  2. **Abajo**: un tramo por clip, con la cámara del streamer en un recuadro del color de su categoría y la etiqueta de crédito. Si no dice `desde`, toma el momento más fuerte del audio (`timeline.peak_window`). Los **momentos** suenan con su audio a ganancia fija hasta `clips_lufs` (−19) y llevan subtítulos; el resto va a `vol_fondo` (7 %).
+  3. **El final**: banda y abajo apiladas, la voz por partes (cada una en su segundo), la música con ducking en los momentos y `loudnorm` a `final_lufs` (−20).
+- **`top_n`**: intro (adelanto del #1, con el audio bajo), una pieza por jugada del N al 1 y el cierre. Cada pieza lleva:
+  - la tarjeta en la banda, con grano animado y la cámara en su marco;
+  - la jugada completa retemporizada: acción a 1× y tiempos muertos a ×3 con la etiqueta «▶▶ x3» (`tramos`, o medidos del audio con `timeline.speed_spans`);
+  - la voz al arranque, con el juego al 20 % mientras habla;
+  - un barrido rojo de entrada.
+
+  Al final, `loudnorm` a −16 (y la música, si hay).
+
+**La receta** (`assets/formats/recipes/<id>.json`): `id`, `version` (texto; súbela al cambiar una regla, queda en cada manifest), `motor` (`diario` | `top_n`), `marca`, `lienzo` (`ancho`, `alto`, `fps`, `banda`), y lo del motor:
+- diario: `segmentos` admitidos (`voz`, `momento`), `tarjetas` admitidas, `audio` (`clips_lufs`, `final_lufs`, `vol_fondo`, `cola`), `abajo` (geometría de la cámara y el crédito), `subtitulos`, `musica` (`ducking_en`, `rampa`, `lufs`…).
+- top_n: `n`, `audio` (voz, juego bajo, extras de intro y cierre), `tramos` (`pct`, `rapido`, `corto`, `paso`) y `tarjetas` (los textos con `{n}` y `{dia}`).
+
+Hoy hay tres: `diario_banda` (v2.1, el diario del día 4), `diario_corto` (v1.0: el mismo motor **sin** momentos, y con tarjetas y música) y `top_n` (v1.2).
+
+**La marca** (`assets/formats/brands/<id>.json`): `colores`, `categorias` (`{clave: {etiqueta, color}}`: Pro rojo, Elo alto morado, Casual turquesa), `plataformas` (color y dominio del crédito), `fuentes`, `textos.serie`, `fondo_svg`, `musica` (`carpeta`, `permitidas` = la playlist Creator-Safe de Riot, `credito`), `voz` (Fish: `reference_id`, `modelo`) y `groserias`.
+
+**La config de un video** (un JSON por video, junto a su material; `receta` dice cuál usa):
+- **diario**: `laminas` (carpeta del deck), `bloques`, `abajo`, `salida`, y opcionales `musica`, `fuente`, `cola`, `vol_fondo`, `trabajo`.
+  - Un bloque es `{tipo: voz, archivo, texto, toma, tomas, laminas}` o `{tipo: momento, clip, desde, hasta, cam, cat, credito, subs, laminas}`.
+  - Una lámina es `[id, segundo dentro del bloque]` o `[{tarjeta: …}, segundo]`.
+  - Cada tramo de `abajo` es `{en: [bloque, segundo], clip, cam, cat, credito, [desde | hasta_clip], [modo: camara]}`: dura hasta el siguiente o hasta el próximo momento (los momentos ocupan solos su ventana). Un hueco o un encime es un error, con los segundos.
+- **top_n**: `dia`, `intro {voz, desde}`, `jugadas [{rank, nombre, categoria, dato, jugada, credito, clip, desde, hasta, lentos, cam, cam_caja, voz, [tramos]}]`, `cierre {voz, desde}`, `salida`, `[musica]`.
+- **Música:** `musica: {archivo, vol, desde}`. `archivo` es relativo a la carpeta de música de la marca y tiene que estar en su lista permitida. Va a −14 LUFS, se baja a `vol` (0,10–0,15) y se apaga con rampas de 0,4 s en los bloques de `ducking_en` (los momentos del diario).
+- **Subtítulos:** `subs: [[ini, fin, "texto"], …]` por clip, en segundos del clip. Las groserías de `groserias_es.txt` se tapan **en pantalla** («coño» → «c**o»); en la config van escritas tal cual.
+- **Tarjetas del diario** (`[{tarjeta: …}, segundo]`):
+  - `tabla_top10 {categoria}`: necesita `fuente: {adaptador, hoy, ayer}` con las tablas guardadas.
+  - `espacio_creador {jugador | nombre, datos, nota, foto}`: con `jugador` y `fuente`, el puesto, el récord y lo de hoy salen de la tabla.
+  - `agradecimientos {comentarios: [{nombre, texto, foto}], seguidores}`.
+  - `cierre_si_no {pregunta, [opciones]}`.
+
+**El manifest** (`<video>.manifest.json`, junto al video):
+- la receta (`id`, `version`, `motor`), la marca, la ruta de la config y la **config entera**;
+- el commit de ReelForge;
+- el video (duración, LUFS, pico, MB) y `lufs` (el final y los momentos, con sus objetivos);
+- `partes` (cada parte con su t0/t1);
+- `laminas` (ref, tiempos, archivo o datos de la tarjeta);
+- `tramos` (clip, desde/hasta, si el desde salió del pico, la fuente `{plataforma, login}`, LUFS y ganancia de los momentos; en el Top N, la jugada con sus tramos y los segundos rápidos);
+- `voces` (archivo, texto, toma, tomas, duración, LUFS);
+- `musica` (pista, vol, desde) y el tiempo de render.
+
+Sirve para cruzar cada video con sus vistas.
+
+```
+GET  /api/formats/recipes            → {recetas, marcas, fuentes}
+GET  /api/formats/configs            → las configuraciones usadas hace poco
+POST /api/formats/validate  (JSON)   {config} → {receta, version, motor, marca, salida, duracion|jugadas…}  (400 con los problemas)
+POST /api/formats/render    (JSON)   {config} → 202 {job_id}
+GET  /api/formats/status/<id>        → {status, progress, stage, error, result:{video, manifest, duracion, lufs}}
+GET  /api/formats/manifest/<id>      → el manifest (409 mientras renderiza)
+GET  /api/formats/video/<id>         → el video (Range)
+POST /api/formats/open/<id>          {que: video|carpeta} → lo abre en esta compu
+```
+
+**CLI** (equivalente a la UI; es lo que usa Claude):
+
+```
+python -m modules.formats recetas
+python -m modules.formats validar <config.json>
+python -m modules.formats render  <config.json>
+python -m modules.formats fuente soloqvalorant tabla <tabla-dN.json>
+python -m modules.formats fuente soloqvalorant diff  <tabla-dN.json> <tabla-dN-1.json> [--salida diff.json]
+python -m modules.formats fuente soloqvalorant clips <tabla-dN.json> <clips-dN.json> [--horas 24]
+python -m modules.formats fuente soloqvalorant bajar <clips-dN.json> <carpeta> <índices|top:N>
+python -m modules.formats voz <lineas.json> <carpeta> [--marca axelsine_valo] [--tomas 4]
+python -m modules.formats palabras <salida.json> <clip.mp4:ini:fin> … [--modelo small]
+```
+
+**UI** (sidebar → Automático → **Formatos fijos**): la ruta de la config (con las recientes), Validar, Renderizar, la barra de progreso con la etapa, el video, «Abrir el video», «Abrir la carpeta» y el manifest. Nada de editor visual.
+
+**Cómo crear una receta nueva** (otra cuenta u otro formato con un motor que ya existe):
+1. Copiar la receta más parecida a `assets/formats/recipes/<id>.json`, cambiar `id`, `nombre`, `version` y lo que cambie (segmentos admitidos, tarjetas, objetivos de LUFS, geometría, textos).
+2. Si es otra cuenta, una marca nueva en `assets/formats/brands/<id>.json` (colores, categorías, plataformas, música permitida, voz) con su carpeta de assets. Si las categorías tienen otras claves, las configs usan esas claves.
+3. `python -m modules.formats recetas` la lista y `test_shipped_recipes_are_valid` la valida sola.
+4. Escribir la config de un video con `"receta": "<id>"` y probarla con `validar` antes de `render`.
+
+Solo hace falta código si el formato necesita un motor nuevo: un `engines/<motor>.py` con `build(cfg, recipe, brand, steps, work) → {video, total, partes, laminas, tramos, voces, musica}`, su validación en `schema.py` y una línea en `catalog.ENGINES` y `processor.ENGINES`.
+
+**Cómo crear un adaptador nuevo** (otro torneo, otro sitio, datos de LoL):
+1. Un `sources/<nombre>.py` con una subclase de `base.Source`:
+   - `name`, `label` y `allowed_hosts`;
+   - `fetch_raw()` (lee **solo páginas públicas** con `self.get(url)`, que rechaza `/api/` y no insiste si el sitio bloquea: `SourceBlocked`);
+   - `normalize(raw)` → filas con las claves de `base.py` (`id`, `nombre`, `categoria`, `puesto`, `victorias`, `derrotas`, `rango`, `rr`, `resultados`, `plataformas`, `foto`, `extra`);
+   - `clip_urls(row)` → `[(plataforma, url de sus clips)]`.
+2. Registrarlo en `sources/__init__.py` (`ADAPTERS`).
+3. Pruebas con una página o tabla de muestra (como `tests/formats/test_sources.py`), nunca contra el sitio en vivo.
+
+El diff, el top 10, los clips y la descarga son comunes; el render no cambia.
+
+**Cómo lo opera Claude** (un día del SoloQ):
+1. `fuente … tabla` y `diff` contra la de ayer.
+2. `clips` y `bajar` los elegidos.
+3. Guion y láminas en Presentations.
+4. `voz … --tomas 4`; Axl elige las tomas.
+5. La config del día (copiar la de ayer y cambiar archivos, tiempos y tramos).
+6. `validar`, `render`, y revisar el manifest y unos cuadros.
+
+Los videos finales van a la carpeta del proyecto (`Videos\SoloQ Valorant\Dia NN\render\`), nunca al scratchpad.
+
+**Lo medido** (20/11, contra los videos que se subieron del día 4):
+- **Top 5** (`soloq_top5_d4.json`): se renderiza en **53 s**.
+  - Dura 135,09 s (el subido, 135,08) y suena igual: −16,8 LUFS, pico −4,4, audio con correlación 1,000 y 0 ms de desfase.
+  - Imagen: PSNR medio de 44 dB. Las 7 tarjetas salen idénticas píxel a píxel a las del script.
+  - El cierre llega un cuadro tarde (la jugada #1 retemporizada sale 33 ms más larga) y por eso sus últimos 5 s comparan mal, aunque es el mismo contenido.
+- **Diario** (`soloq_diario_d4.json`): se renderiza en **1 min 55 s**.
+  - Dura 184,70 s, igual que el subido, con la misma sonoridad (−19,6 LUFS, pico −2,4).
+  - Imagen: PSNR medio de 48,6 dB y mínimo de 43,6 en todo el video. Audio: correlación 0,999.
+  - Para llegar ahí, la ventana del pico se acota con el largo del audio decodificado, como el script, y no con la duración del contenedor: difieren 10 ms y movían un tramo.
+- **Diario corto** (`soloq_diario_corto_d4.json`): la receta `diario_corto` sobre el mismo día, sin momentos y con RENEGADE al 12 %.
+  - Cuatro tarjetas generadas: tabla top 10 de Pro y de Elo alto desde `tabla-d4.json`, el espacio de AlpaX con sus datos del día, agradecimientos y cierre de sí o no.
+  - Dura 145,15 s y queda en −20,0 LUFS.
+
+Las configs de ejemplo están en `modules/formats/examples/` (copias de las del día 4, con las rutas de esta compu).
+
+Tests: `tests/formats/` (tiempos, tramos, ducking, censura, validación de recetas y configs, adaptador con una página sintética, diff, clips, grafos de los motores, voz sin red, manifest y la API).
+
 ### assets — blueprint de assets persistentes
 
 No procesa video: gestiona la **librería de watermarks** y la **fuente**.
@@ -722,7 +873,7 @@ POST /api/<modulo>/process       → 202 { job_id }   (corre en thread)
 GET  /api/<modulo>/status/<id>   → { status, progress, error, [stage], [segments], [title] }
 GET  /api/<modulo>/download/<id> → archivo (mimetype correcto, as_attachment)
 ```
-`status` ∈ `pending | processing | done | error`. **Excepciones de dos fases:** `subtitles` usa `/transcribe` + `/render`; `reel_express`, `hook_reel`, `competitivo` y `anime_edit` usan `/process` + `/finish` (competitivo suma `/edit`, que abre un job nuevo). `studio` no procesa: abre sesiones (`/open`), coloca (`/place`) y guarda (`/save`); su render es el de montage. `pasarela` recibe JSON (no un form) y suma `/report`, `/recordings` y `/highlight`. `storage` no procesa: `/summary`, `/preview` y `/delete`. Global: `POST /api/cleanup` vacía las carpetas temporales.
+`status` ∈ `pending | processing | done | error`. **Excepciones de dos fases:** `subtitles` usa `/transcribe` + `/render`; `reel_express`, `hook_reel`, `competitivo` y `anime_edit` usan `/process` + `/finish` (competitivo suma `/edit`, que abre un job nuevo). `studio` no procesa: abre sesiones (`/open`), coloca (`/place`) y guarda (`/save`); su render es el de montage. `pasarela` recibe JSON (no un form) y suma `/report`, `/recordings` y `/highlight`. `storage` no procesa: `/summary`, `/preview` y `/delete`. `formats` recibe JSON con la ruta de una config: `/validate`, `/render`, `/manifest`, `/video` y `/open`. Global: `POST /api/cleanup` vacía las carpetas temporales.
 
 ---
 
@@ -811,6 +962,8 @@ INSIGHTS_DB                        # la base de Insights Capture, SOLO lectura y
 HIGHLIGHTS_FOLDER                  # los highlights sueltos, PERSISTENTE (env REELFORGE_HIGHLIGHTS_FOLDER, ~/Videos/ReelForge/Highlights)
 CLAUDE_TEMP_FOLDER                 # %LOCALAPPDATA%\Temp\claude: la vista Almacenamiento solo lo mide
 STORAGE_PROTECTED                  # lo que Almacenamiento nunca lista ni borra (por nombre); STORAGE_PROTECTED_ROOTS (carpetas)
+FORMATS_FOLDER / FORMATS_CACHE     # assets/formats (recetas, marcas) y cache/formats (trabajos de cada render)
+FISH_ENV_FILE                      # el .env con FISH_API_KEY para las voces (env REELFORGE_FISH_ENV; se lee, nunca se imprime)
 RETENTION_DAYS                     # retención automática de temporales, .tmp-* y _descartados (env REELFORGE_RETENTION_DAYS; vacío = apagada)
 RIFE_PATH / REALESRGAN_PATH        # binarios opcionales (env REELFORGE_RIFE / REELFORGE_REALESRGAN o el PATH)
 MAX_UPLOAD_SIZE_MB = 2000
@@ -831,7 +984,7 @@ En Windows `FFMPEG_PATH` puede necesitar el path completo; o setear las env vars
 
 ## app.py
 
-- Registra los 21 blueprints + `/` (index) + `POST /api/cleanup`.
+- Registra los 22 blueprints + `/` (index) + `POST /api/cleanup`.
 - **La API siempre responde JSON:** `errorhandler` para `RequestEntityTooLarge` (413), `HTTPException` y `Exception` (500) — sin esto el frontend rompía al parsear el HTML de error de Flask.
 - `SEND_FILE_MAX_AGE_DEFAULT = 0`: no cachea estáticos en dev, así el browser toma el JS/CSS recién editado.
 
@@ -839,7 +992,7 @@ En Windows `FFMPEG_PATH` puede necesitar el path completo; o setear las env vars
 
 ## UI
 
-`index.html` es un **app shell**: una **sidebar dividida en secciones** (`.nav-section`: Automático / Edits / Módulos / Tools Specific videos / Tools / Sistema) con un nav item por módulo, y un `<section class="module-view">` por módulo (parciales con `{% include %}`). `app.js` muestra una vista a la vez (busca `.nav-item`). La vista por defecto es **Reel Express**.
+`index.html` es un **app shell**: una **sidebar dividida en secciones** (`.nav-section`: Automático (con Formatos fijos) / Edits / Módulos / Tools Specific videos / Tools / Sistema) con un nav item por módulo, y un `<section class="module-view">` por módulo (parciales con `{% include %}`). `app.js` muestra una vista a la vez (busca `.nav-item`). La vista por defecto es **Reel Express**.
 
 Cada módulo trae su propio JS y usa `runJob(apiBase, formData, {onProgress, onDone, onError})` de `shared.js` (POST + polling). Los flujos de dos fases (subtitles, reel_express, hook_reel) usan un poller propio porque el status trae `segments`. `shared.js` además concentra lo compartido entre módulos: el estilo de subtítulos (`SubStyle`: llena el parcial `templates/modules/_sub_style.html`, que Subtítulos, Reel Express y Reel Frase incluyen con prefijos `sub-`/`rx-sub-`/`hk-sub-`; arma los params; recuerda el estilo en localStorage y lo sincroniza entre módulos; dibuja la muestra animada apoyada en la misma línea base que libass), el preview de la placa del HUD en canvas (`drawHudPlate`), el selector de archivos (`openFilePicker`) y la galería de la librería de clips (`openClipLibrary` / `appendClip`). Las vistas **Info**, **Historial**, **Métricas** y **Almacenamiento** no procesan video: leen su endpoint y pintan (Métricas además lanza la calibración; Almacenamiento borra en dos fases). El **editor de segmentos** (`SubtitleEditor` en `subtitle_editor.js`) es compartido por subtitles y reel_express. Sin librerías frontend externas (solo Vanilla JS).
 

@@ -1,0 +1,578 @@
+{
+ "receta": "diario_banda",
+ "titulo": "Día 4 del SoloQ de Valorant",
+ "dia": 4,
+ "laminas": "C:/Users/axl15/Proyectos GIT/presentacion-diego/creator/soloq-val-d4/video-out/laminas-arriba",
+ "bloques": [
+  {
+   "tipo": "voz",
+   "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/voz dia 4 p1.wav",
+   "texto": "Día cuatro del solo kiu de Valórant y el que preguntó si lo habían baneado ahora va primero. Ayer a Gárdi le salió la pantalla de Riot. Hoy se fue once y tres, ya es Inmortal y es el nuevo líder de la Pro. Y no es el único Inmortal. Ayer había tres y hoy hay diez. Aquí les dejo el top diez de la Pro por si no mencioné a su favorito. Segundo va Sáis, que hoy se fue siete y uno, y tercero Coda. El que se cayó fue Sebs Deus. Era primero, hoy ganó dos y perdió cinco y bajó hasta el noveno. Ayer les pregunté si Órcus volvía al top cinco. Respuesta: no. Hoy se fue cuatro y dos pero sigue onceavo. Míchel subió al sexto, Míxuel al séptimo, y el organizador ya es Inmortal. Sir Masa también llegó a Inmortal, pero hoy se fue cinco y cuatro y le tocó un lobi que no le gustó nada.",
+   "toma": "p1_t4",
+   "tomas": [
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p1_t1.mp3",
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p1_t2.mp3",
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p1_t3.mp3",
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p1_t4.mp3"
+   ],
+   "laminas": [
+    [
+     "d4-portada",
+     0
+    ],
+    [
+     "d4-guardy",
+     5.1
+    ],
+    [
+     "d4-inmortales",
+     12.1
+    ],
+    [
+     "d4-pro-top10",
+     16.0
+    ],
+    [
+     "d4-sebz",
+     24.4
+    ],
+    [
+     "d4-apuesta",
+     30.5
+    ],
+    [
+     "d4-suben",
+     38.1
+    ],
+    [
+     "d4-sirmaza",
+     42.9
+    ]
+   ]
+  },
+  {
+   "tipo": "momento",
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/16_sirmaza_jasjasj-se-tiltea-mal.mp4",
+   "desde": 17.8,
+   "hasta": 30.15,
+   "cam": [
+    30,
+    0,
+    400,
+    380
+   ],
+   "cat": "pro",
+   "credito": "twitch:sirmaza",
+   "subs": [
+    [
+     0.0,
+     1.4,
+     "¿Qué coño es este lobby?"
+    ],
+    [
+     1.4,
+     3.8,
+     "Focus, voy a ganar esto"
+    ],
+    [
+     3.8,
+     5.5,
+     "¿Pero qué coño es este lobby, hermano?"
+    ],
+    [
+     5.5,
+     8.8,
+     "Tengo un Bautista preguntando si estoy en directo"
+    ],
+    [
+     8.8,
+     10.6,
+     "La Sage no ha hablado en toda la partida"
+    ],
+    [
+     10.6,
+     12.35,
+     "El Sova no me ha escuchado en toda la partida"
+    ]
+   ],
+   "laminas": [
+    [
+     "d4-clip-sirmaza",
+     0
+    ]
+   ]
+  },
+  {
+   "tipo": "voz",
+   "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/voz dia 4 p2.wav",
+   "texto": "Pobre Sóva, ni lo dejaron hablar. Las mejores rachas ahora son de Réks y de Ían, con nueve seguidas cada uno. La de Víssim por fin se cortó. Y Álpax me comentó un video pasado, así que para agradecerle su apoyo le vamos a dar su espacio todos los días. Va en el lugar dieciséis con veinticuatro y ocho, hoy se fue cinco y tres y sus treinta y dos partidas son con Jash. Hoy se quedó último en pie y la sacó. Ahora Elo alto, y aquí está su top diez. Santipático sigue primero y De Máind Kéik subió al segundo con cinco seguidas. De Akaleina, que ayer iba once y uno, se comió seis derrotas seguidas. Blac hoy cuatro y cuatro y bajó al octavo, pero él está feliz con sus compañeros.",
+   "toma": "p2_t4",
+   "tomas": [
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p2_t1.mp3",
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p2_t2.mp3",
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p2_t3.mp3",
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p2_t4.mp3"
+   ],
+   "laminas": [
+    [
+     "d4-rachas",
+     0
+    ],
+    [
+     "d4-alpax",
+     10.2
+    ],
+    [
+     "d4-elo-top10",
+     28.0
+    ],
+    [
+     "d4-elo-datos",
+     36.2
+    ]
+   ]
+  },
+  {
+   "tipo": "momento",
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/07_blackelespanolito_los-mejores-equipos-del-mundo.mp4",
+   "desde": 6.8,
+   "hasta": 21.0,
+   "cam": [
+    10,
+    720,
+    390,
+    240
+   ],
+   "cat": "elo",
+   "credito": "twitch:blackelespanolito",
+   "subs": [
+    [
+     0.0,
+     2.9,
+     "O sea, yo cada día que juego Valorant digo…"
+    ],
+    [
+     2.9,
+     6.3,
+     "«¡Qué gran comunidad!»"
+    ],
+    [
+     6.3,
+     9.0,
+     "«Qué gente tan educada»"
+    ],
+    [
+     9.0,
+     11.3,
+     "«Que va a ganar partidas»"
+    ],
+    [
+     11.3,
+     14.2,
+     "«Que no piensa en trollear, sino dar el mejor de sí mismos»"
+    ]
+   ],
+   "laminas": [
+    [
+     "d4-clip-black",
+     0
+    ]
+   ]
+  },
+  {
+   "tipo": "voz",
+   "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/voz dia 4 p3.wav",
+   "texto": "Más sarcasmo no se puede. Y la noticia del día: Leviatán por fin jugó. Nueve partidas, cuatro y cinco y ya está en Diamante uno. Paulita Díaz lleva treinta y seis de treinta y seis con Ástra. Y el top diez de Casual. Claus sigue primero y Fran Luque subió al segundo. Paula Quintela hoy cero y cinco y bajó al sexto. Y Beibi Cocreta, que ayer era Platino tres, estaba a una victoria de algo que llevaba años esperando.",
+   "toma": "p3_t2",
+   "tomas": [
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p3_t1.mp3",
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p3_t2.mp3"
+   ],
+   "laminas": [
+    [
+     "d4-leviathan",
+     0
+    ],
+    [
+     "d4-casual-top10",
+     11.9
+    ],
+    [
+     "d4-baby",
+     21.3
+    ]
+   ]
+  },
+  {
+   "tipo": "momento",
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/05_babycocreta_dimantep.mp4",
+   "desde": 4.3,
+   "hasta": 17.6,
+   "cam": [
+    0,
+    0,
+    500,
+    380
+   ],
+   "cat": "casual",
+   "credito": "twitch:babycocreta",
+   "subs": [
+    [
+     0.0,
+     1.4,
+     "¡Hemos ganado!"
+    ],
+    [
+     1.4,
+     3.7,
+     "Estamos a una de Diamante 1, tío"
+    ],
+    [
+     3.7,
+     7.3,
+     "Voy a subir antes a Diamante 1 en el SoloQ Challenge"
+    ],
+    [
+     7.3,
+     10.5,
+     "que en mi cuenta, donde llevo estancada en Platino"
+    ],
+    [
+     10.5,
+     13.3,
+     "¡Tres años! ¿Esto es cierto, gente?"
+    ]
+   ],
+   "laminas": [
+    [
+     "d4-clip-baby",
+     0
+    ]
+   ]
+  },
+  {
+   "tipo": "voz",
+   "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/voz dia 4 p4.wav",
+   "texto": "Y lo logró: ya es Diamante uno y va cuarta. Tres años atorada en Platino y el solo kiu la sacó en cuatro días. La abuela en cambio va dos y tres, cuatro derrotas seguidas y bajó al diecinueve. La pregunta de hoy: ¿Gárdi aguanta el primero hasta el fin de semana? Sí o no en comentarios. Chao.",
+   "toma": "p4_t1",
+   "tomas": [
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p4_t1.mp3",
+    "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/voz/tomas/p4_t2.mp3"
+   ],
+   "laminas": [
+    [
+     "d4-baby-logro",
+     0
+    ],
+    [
+     "d4-abuela",
+     8.2
+    ],
+    [
+     "d4-cierre",
+     13.4
+    ]
+   ]
+  }
+ ],
+ "abajo": [
+  {
+   "en": [
+    0,
+    0.0
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 03/clips/01_guardyval_ban-por-cheto.mp4",
+   "cam": [
+    50,
+    118,
+    470,
+    272
+   ],
+   "cat": "pro",
+   "credito": "twitch:guardyval",
+   "desde": 2.0
+  },
+  {
+   "en": [
+    0,
+    12.1
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/32_saizskills_gj-sova.mp4",
+   "cam": [
+    50,
+    100,
+    490,
+    310
+   ],
+   "cat": "pro",
+   "credito": "twitch:saizskills"
+  },
+  {
+   "en": [
+    0,
+    24.4
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 03/clips-top5/52_sebzzdeus_5k.mp4",
+   "cam": [
+    50,
+    80,
+    530,
+    320
+   ],
+   "cat": "pro",
+   "credito": "twitch:sebzzdeus"
+  },
+  {
+   "en": [
+    0,
+    30.5
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/104_horcus_horcus-ace-vamos-soloqchallenge.mp4",
+   "cam": [
+    0,
+    330,
+    400,
+    300
+   ],
+   "cat": "pro",
+   "credito": "twitch:horcus"
+  },
+  {
+   "en": [
+    0,
+    38.1
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/00_mixwell_whaaat.mp4",
+   "cam": [
+    16,
+    320,
+    346,
+    190
+   ],
+   "cat": "pro",
+   "credito": "kick:mixwell"
+  },
+  {
+   "en": [
+    0,
+    42.9
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/04_sirmaza_dopamina.mp4",
+   "cam": [
+    30,
+    0,
+    400,
+    380
+   ],
+   "cat": "pro",
+   "credito": "twitch:sirmaza"
+  },
+  {
+   "en": [
+    2,
+    0.0
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 03/clips/43_ian6mr_tw_valorant-solo-q-challenge-a-por-el-top-1.mp4",
+   "cam": [
+    4,
+    130,
+    472,
+    270
+   ],
+   "cat": "pro",
+   "credito": "twitch:ian6mr_tw"
+  },
+  {
+   "en": [
+    2,
+    6.4
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 03/clips/00_viizzzm_wqedwq.mp4",
+   "cam": [
+    6,
+    105,
+    372,
+    280
+   ],
+   "cat": "pro",
+   "credito": "twitch:viizzzm"
+  },
+  {
+   "en": [
+    2,
+    10.2
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/15_alpax_clutch-best-soloq-challenge.mp4",
+   "cam": [
+    60,
+    80,
+    400,
+    290
+   ],
+   "cat": "pro",
+   "credito": "twitch:alpax",
+   "desde": 5.5
+  },
+  {
+   "en": [
+    2,
+    28.0
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/17_santipatico__top-1-soloqchallenge-winner-pov-dia-4.mp4",
+   "cam": [
+    1424,
+    10,
+    490,
+    270
+   ],
+   "cat": "elo",
+   "credito": "twitch:santipatico_"
+  },
+  {
+   "en": [
+    2,
+    36.2
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/02_theakaleina_clutch-3k.mp4",
+   "cam": [
+    4,
+    206,
+    466,
+    270
+   ],
+   "cat": "elo",
+   "credito": "twitch:theakaleina"
+  },
+  {
+   "en": [
+    2,
+    41.1
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/07_blackelespanolito_los-mejores-equipos-del-mundo.mp4",
+   "cam": [
+    10,
+    720,
+    390,
+    240
+   ],
+   "cat": "elo",
+   "credito": "twitch:blackelespanolito",
+   "hasta_clip": 6.8
+  },
+  {
+   "en": [
+    4,
+    0.0
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/03_leviathan_winner-pov-soloq-challenge-valorant-sigu.mp4",
+   "cam": [
+    16,
+    84,
+    514,
+    292
+   ],
+   "cat": "elo",
+   "credito": "twitch:leviathan"
+  },
+  {
+   "en": [
+    4,
+    11.9
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/87_srt_claus_pros-never-fake.mp4",
+   "cam": [
+    0,
+    40,
+    500,
+    320
+   ],
+   "cat": "casual",
+   "credito": "twitch:srt_claus"
+  },
+  {
+   "en": [
+    4,
+    15.4
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/68_franluque10_y-se-acabo.mp4",
+   "cam": [
+    4,
+    10,
+    480,
+    340
+   ],
+   "cat": "casual",
+   "credito": "twitch:franluque10"
+  },
+  {
+   "en": [
+    4,
+    21.3
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 03/clips/25_babycocreta_dia-3-soloq-challenge-postulacion-dc-ran.mp4",
+   "cam": [
+    0,
+    0,
+    480,
+    360
+   ],
+   "cat": "casual",
+   "credito": "twitch:babycocreta"
+  },
+  {
+   "en": [
+    4,
+    41.146
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 03/clips/25_babycocreta_dia-3-soloq-challenge-postulacion-dc-ran.mp4",
+   "cam": [
+    0,
+    0,
+    480,
+    360
+   ],
+   "cat": "casual",
+   "credito": "twitch:babycocreta",
+   "desde": 20.0
+  },
+  {
+   "en": [
+    6,
+    8.2
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/99_abuelaenfadadisima_dia-4-del-soloq-challengechilling.mp4",
+   "cam": [
+    4,
+    0,
+    432,
+    360
+   ],
+   "cat": "casual",
+   "credito": "twitch:abuelaenfadadisima"
+  },
+  {
+   "en": [
+    6,
+    13.4
+   ],
+   "clip": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/clips/32_saizskills_gj-sova.mp4",
+   "cam": [
+    50,
+    100,
+    490,
+    310
+   ],
+   "cat": "pro",
+   "credito": "twitch:saizskills",
+   "desde": 44.0
+  }
+ ],
+ "cola": 0.5,
+ "vol_fondo": 0.07,
+ "fuente": {
+  "adaptador": "soloqvalorant",
+  "hoy": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/tabla-d4.json",
+  "ayer": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 03/tabla-d3.json"
+ },
+ "salida": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 04/render/Reel - Dia 4 del SoloQ de Valorant (ReelForge).mp4"
+}
