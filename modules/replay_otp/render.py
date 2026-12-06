@@ -37,6 +37,14 @@ def capture_command(out: str, seconds: float, output_idx: int = 0, fps: int = FP
             *enc, *cap, "-g", str(fps * 2), "-an", out]
 
 
+def transcode_command(src: str, out: str) -> list[str]:
+    """The game recorder's lossless webm to h264, like a screen capture."""
+    enc = ffmpeg_runner.video_encode_flags(crf=16)
+    cap = ["-maxrate", CAPTURE_MAXRATE, "-bufsize", "80M"] if "h264_nvenc" in enc else []
+    return [config.FFMPEG_PATH, "-y", "-i", src, "-an", "-vf", f"fps={FPS},format=yuv420p", *enc, *cap,
+            "-g", str(FPS * 2), out]
+
+
 def concat_command(list_file: str, out: str) -> list[str]:
     return [config.FFMPEG_PATH, "-y", "-f", "concat", "-safe", "0", "-i", list_file,
             "-c", "copy", "-movflags", "+faststart", out]

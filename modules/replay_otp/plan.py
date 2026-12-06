@@ -4,6 +4,8 @@ the credit data and which stretches of the replay get recorded.
 Nothing here talks to the client or runs FFmpeg, so all of it is tested."""
 from __future__ import annotations
 
+import math
+
 from modules.pasarela.insights import merge_windows
 
 # --posicion → (lane, role) as the client's match history writes them. Bottom
@@ -150,6 +152,27 @@ def windows(evts: list[tuple[float, str]], duration: float, before: float = BEFO
     return wins
 
 
+LOCK_MAX_U = 500
+
+
+def lock_ok(check: dict, limit: float = LOCK_MAX_U) -> bool:
+    """The camera is on the player: within `limit` map units of him and not
+    nearer to someone else."""
+    d = check.get("player")
+    return d is not None and d <= limit and (check.get("nearest_other") is None or d <= check["nearest_other"])
+
+
+def team_name(team_id: int) -> str:
+    return "ORDER" if team_id == 100 else "CHAOS"
+
+
+def sample_window(wins: list[dict], seconds: float) -> dict:
+    """The sample: `seconds` from the start of the strongest stretch (kills
+    weigh 2, assists 1), longer than the stretch if needed."""
+    best = max(wins, key=lambda w: (_score(w), -w["start"]))
+    return {**best, "end": round(best["start"] + seconds, 3)}
+
+
 def credit(summ: dict, rank: dict, source: str) -> dict:
     """The credit for the guide's slide («la partida es de él»)."""
     solo = rank.get("solo") or rank.get("flex") or {}
@@ -170,3 +193,21 @@ def credit(summ: dict, rank: dict, source: str) -> dict:
         "version": summ["version"],
         "source": source,
     }
+
+
+def lock_distance(timeline: dict, pid: int, t: float, look: tuple[float, float]) -> dict:
+    """How far the centre of the screen is from the player, against the
+    positions the timeline keeps once a minute: at the frame nearest to `t`,
+    the distance to the player and to the nearest other one (map units; the
+    vertical crop is ~1,000 wide at the default zoom)."""
+    frames = timeline.get("frames") or []
+    if not frames:
+        return {}
+    f = min(frames, key=lambda fr: abs(fr.get("timestamp", 0) / 1000 - t))
+    dists = {}
+    for key, pf in (f.get("participantFrames") or {}).items():
+        pos = pf.get("position") or {}
+        dists[int(key)] = math.dist(look, (pos.get("x", 0), pos.get("y", 0)))
+    others = [d for k, d in dists.items() if k != pid]
+    return {"frame_s": round(f.get("timestamp", 0) / 1000, 1), "player": round(dists.get(pid, float("inf"))),
+            "nearest_other": round(min(others)) if others else None}

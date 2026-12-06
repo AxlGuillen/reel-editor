@@ -20,6 +20,7 @@ import urllib.request
 
 LOCKFILE = os.environ.get("REELFORGE_LOL_LOCKFILE", r"C:\Riot Games\League of Legends\lockfile")
 GAME_CFG = os.environ.get("REELFORGE_LOL_GAME_CFG", r"C:\Riot Games\League of Legends\Config\game.cfg")
+PERSISTED = os.path.join(os.path.dirname(GAME_CFG), "PersistedSettings.json")
 
 # Ranked queues: solo/duo and flex.
 QUEUES = {"solo": (420,), "flex": (440,), "ambas": (420, 440)}
@@ -229,3 +230,151 @@ def enable_replay_api(cfg_path: str = GAME_CFG) -> str:
     with open(cfg_path, "w", encoding="utf-8", newline="\r\n") as f:
         f.write("\n".join(lines) + "\n")
     return backup
+
+
+# ------------------------------------------------------- game.cfg overrides
+# Values changed only while a replay records, each with the user's OK, and put
+# back afterwards: WindowMode=2 for the game's recorder (full screen minimizes
+# when another window comes to the front) and EnableDirectedCamera=0 (the
+# directed camera takes the camera back a few seconds after any input: Akali,
+# 06/12). The original values live in a JSON next to game.cfg until restored.
+OVERRIDE_SUFFIX = ".reelforge-original.json"
+
+
+def _cfg_lines(cfg_path: str) -> list[str]:
+    with open(cfg_path, encoding="utf-8", errors="replace") as f:
+        return f.read().splitlines()
+
+
+def _write_cfg(cfg_path: str, lines: list[str]) -> None:
+    with open(cfg_path, "w", encoding="utf-8", newline="\r\n") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def cfg_value(key: str, cfg_path: str = GAME_CFG) -> str | None:
+    for line in _cfg_lines(cfg_path):
+        if line.strip().lower().startswith(key.lower() + "="):
+            return line.split("=", 1)[1].strip()
+    return None
+
+
+def _set_values(cfg_path: str, values: dict[str, str]) -> None:
+    lines, done = _cfg_lines(cfg_path), set()
+    for i, line in enumerate(lines):
+        for key, val in values.items():
+            if key not in done and line.strip().lower().startswith(key.lower() + "="):
+                lines[i] = f"{key}={val}"
+                done.add(key)
+    _write_cfg(cfg_path, lines)
+
+
+def override_cfg(values: dict[str, object], cfg_path: str = GAME_CFG) -> str:
+    """Sets `values` in game.cfg, keeping the ORIGINAL value of each key (a
+    second override never replaces it). Returns the path of the copy."""
+    store = cfg_path + OVERRIDE_SUFFIX
+    original = {}
+    if os.path.exists(store):
+        with open(store, encoding="utf-8") as f:
+            original = json.load(f)
+    for key in values:
+        if key not in original:
+            original[key] = cfg_value(key, cfg_path)
+    with open(store, "w", encoding="utf-8") as f:
+        json.dump(original, f, indent=1)
+    _set_values(cfg_path, {k: str(v) for k, v in values.items()})
+    return store
+
+
+def restore_cfg(cfg_path: str = GAME_CFG) -> dict:
+    """Puts back the original values (only those lines: the game may have
+    rewritten the rest of the file on exit). Returns them, {} if none."""
+    store = cfg_path + OVERRIDE_SUFFIX
+    if not os.path.exists(store):
+        return {}
+    with open(store, encoding="utf-8") as f:
+        original = json.load(f)
+    _set_values(cfg_path, {k: v for k, v in original.items() if v is not None})
+    os.remove(store)
+    return original
+
+
+def window_mode(cfg_path: str = GAME_CFG) -> str | None:
+    return cfg_value("WindowMode", cfg_path)
+
+
+def set_window_mode(value: int, cfg_path: str = GAME_CFG) -> str:
+    return override_cfg({"WindowMode": int(value)}, cfg_path)
+
+
+def restore_window_mode(cfg_path: str = GAME_CFG) -> str | None:
+    return restore_cfg(cfg_path).get("WindowMode")
+
+
+# ------------------------------------------------------- replay hotkeys
+# The replay locks the camera with the player-select hotkeys; the user's own
+# keybinds may leave some unbound (06/12: OrderPlayer3-5 unbound, so Akali,
+# third of her team, could not be followed). While a replay records, the
+# unbound ones get the defaults, with the user's OK, and are put back after.
+SELECT_DEFAULTS = {**{f"evtSelectOrderPlayer{i}": f"[{i}]" for i in range(1, 6)},
+                   **{f"evtSelectChaosPlayer{i}": f"[{k}]" for i, k in enumerate("qwert", 1)}}
+UNBOUND = "[<Unbound>]"
+
+
+def _binding_re(name: str):
+    import re
+    return re.compile(r'("name":\s*"' + re.escape(name) + r'",\s*"value":\s*")([^"]*)(")')
+
+
+def keybinds(names, path: str = PERSISTED) -> dict[str, str]:
+    """The value of each keybind present in PersistedSettings.json."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    out = {}
+    for n in names:
+        m = _binding_re(n).search(text)
+        if m:
+            out[n] = m.group(2)
+    return out
+
+
+def _set_keybinds(values: dict[str, str], path: str) -> None:
+    with open(path, encoding="utf-8", newline="") as f:
+        text = f.read()
+    for n, v in values.items():
+        text = _binding_re(n).sub(lambda m, v=v: m.group(1) + v + m.group(3), text, count=1)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+
+def bind_unbound_select_keys(path: str = PERSISTED) -> dict[str, str]:
+    """Gives the default key to every unbound player-select hotkey, keeping the
+    original values next to the file (once). Returns what it changed."""
+    if not os.path.exists(path):
+        return {}
+    current = keybinds(SELECT_DEFAULTS, path)
+    change = {n: SELECT_DEFAULTS[n] for n, v in current.items() if v.strip() in (UNBOUND, "")}
+    if not change:
+        return {}
+    store = path + OVERRIDE_SUFFIX
+    original = {}
+    if os.path.exists(store):
+        with open(store, encoding="utf-8") as f:
+            original = json.load(f)
+    for n in change:
+        original.setdefault(n, current[n])
+    with open(store, "w", encoding="utf-8") as f:
+        json.dump(original, f, indent=1)
+    _set_keybinds(change, path)
+    return change
+
+
+def restore_keybinds(path: str = PERSISTED) -> dict[str, str]:
+    """Puts back the original keybinds (only those). Returns them, {} if none."""
+    store = path + OVERRIDE_SUFFIX
+    if not os.path.exists(store):
+        return {}
+    with open(store, encoding="utf-8") as f:
+        original = json.load(f)
+    _set_keybinds(original, path)
+    os.remove(store)
+    return original

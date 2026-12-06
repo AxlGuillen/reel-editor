@@ -10,6 +10,8 @@ and only with EnableReplayApi=1 in game.cfg.
 from __future__ import annotations
 
 import json
+import math
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -71,6 +73,21 @@ def players() -> list[dict]:
     return _call("GET", "/liveclientdata/playerlist") or []
 
 
+def wait_players(count: int = 10, timeout: float = 60) -> list[dict]:
+    """The player list once it has all `count` players: right after loading it
+    can come empty or short (Akali, 06/12)."""
+    t0, last = time.time(), []
+    while time.time() - t0 < timeout:
+        try:
+            last = players()
+        except ReplayApiError:
+            last = []
+        if len(last) >= count and all(p.get("championName") for p in last):
+            return last
+        time.sleep(1.0)
+    raise ReplayApiError(f"La repetición solo trajo {len(last)} de {count} jugadores en {timeout:.0f} s.")
+
+
 def game_time() -> float | None:
     try:
         return float((_call("GET", "/liveclientdata/gamestats") or {}).get("gameTime"))
@@ -115,33 +132,74 @@ def seek(t: float, timeout: float = 30) -> None:
         time.sleep(0.25)
 
 
-def selection_name(player_list: list[dict], riot_id: str, champion: str) -> str:
-    """How the game names the player in /replay/render: the Riot ID name in
-    current versions; the summoner name or the champion as a fallback."""
-    name = riot_id.split("#")[0].lower()
-    for p in player_list:
-        game_name = (p.get("riotIdGameName") or p.get("riotId", "").split("#")[0] or p.get("summonerName", ""))
-        if game_name.lower() == name:
-            return p.get("riotId") or p.get("summonerName") or game_name
-    for p in player_list:
-        if (p.get("championName") or "").lower() == champion.lower():
-            return p.get("riotId") or p.get("summonerName") or p["championName"]
-    raise ReplayApiError(f"No encuentro a {riot_id} ({champion}) en la repetición.")
+def short_name(entry: dict) -> str:
+    """The name /replay/render takes as selectionName: the Riot ID name WITHOUT
+    the tag (with «#TAG» the game leaves it empty, measured on 05/12)."""
+    return entry.get("riotIdGameName") or (entry.get("riotId") or "").split("#")[0] or entry.get("championName", "")
 
 
-def follow(name: str, ui: dict | None = None) -> dict:
-    """Camera attached to the player and the clean interface. Tries the full
-    Riot ID and then only the name (the game took one or the other by version)."""
-    fields = dict(CLEAN_UI if ui is None else ui)
-    fields.update(cameraMode="top", cameraAttached=True)
-    last = None
-    for candidate in dict.fromkeys([name, name.split("#")[0]]):
-        try:
-            got = set_render(selectionName=candidate, **fields)
-        except ReplayApiError as exc:
-            last = exc
-            continue
-        if got and got.get("cameraAttached") and (got.get("selectionName") or "").lower() == candidate.lower():
-            return got
-        last = got
-    raise ReplayApiError(f"La cámara no quedó fija en {name}: {last}")
+class Selection:
+    """Re-applies selectionName + cameraAttached every `every` seconds while a
+    stretch plays: the game clears the selection as soon as the replay moves.
+    On its own it does NOT move the camera (selecting Lux or Viktor gave the
+    same path); the replay's native lock (keys.lock_camera) does, and this
+    keeps the selection in step with it."""
+
+    def __init__(self, name: str, every: float = 0.25):
+        self.name, self.every = name, every
+        self._stop = threading.Event()
+        self._th = threading.Thread(target=self._loop, daemon=True)
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                set_render(selectionName=self.name, cameraAttached=True)
+            except ReplayApiError:
+                pass
+            self._stop.wait(self.every)
+
+    def __enter__(self):
+        self._th.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._th.join(2)
+
+
+def look_point(state: dict) -> tuple[float, float]:
+    """Where on the map (x, z) the centre of the screen is: the camera looks
+    down at `cameraRotation.y` degrees from `cameraPosition`."""
+    pos, pitch = state["cameraPosition"], math.radians(state["cameraRotation"]["y"])
+    return pos["x"], pos["z"] + pos["y"] / math.tan(pitch)
+
+
+# ---------------------------------------------------------------- recorder
+def recording_body(path: str, start: float, end: float, width: int = 1920, height: int = 1080,
+                   fps: int = 60) -> dict:
+    """The game's own recorder: lossless webm of [start, end] at a fixed frame
+    rate (it does not depend on what is on screen)."""
+    return {"recording": True, "path": path.replace("\\", "/"), "codec": "webm", "lossless": True,
+            "width": width, "height": height, "framesPerSecond": fps, "enforceFrameRate": True,
+            "startTime": round(start, 3), "endTime": round(end, 3), "replaySpeed": 1.0}
+
+
+def recording() -> dict:
+    return _call("GET", "/replay/recording") or {}
+
+
+def start_recording(body: dict) -> dict:
+    return _call("POST", "/replay/recording", body)
+
+
+def wait_recording(timeout: float, on_tick=None) -> dict:
+    t0 = time.time()
+    time.sleep(1.0)
+    while time.time() - t0 < timeout:
+        state = recording()
+        if not state.get("recording"):
+            return state
+        if on_tick:
+            on_tick(state)
+        time.sleep(0.5)
+    raise ReplayApiError("La grabadora del juego no terminó a tiempo.")

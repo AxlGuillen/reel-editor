@@ -8,8 +8,12 @@
         → records the whole plan: maestro, vertical con color y crédito
     python -m modules.replay_otp Lux --posicion mid
         → without --riot-id, the OTP comes from op.gg's ranking in LAN
+    python -m modules.replay_otp Lux --riot-id "eapc#LAN" --partida <gameId> --grabadora juego --sin-bordes
+        → the game's own recorder (WindowMode=2 while recording, restored after)
     python -m modules.replay_otp --habilitar-api
         → sets EnableReplayApi=1 in game.cfg (keeps a copy)
+    python -m modules.replay_otp --restaurar-ventana
+        → puts back WindowMode from its copy (if a run was cut)
 """
 from __future__ import annotations
 
@@ -40,6 +44,12 @@ def main(argv=None) -> int:
     ap.add_argument("--realce", type=int, default=0)
     ap.add_argument("--dejar-abierta", action="store_true", help="no cierra la repetición al terminar")
     ap.add_argument("--monitor", type=int, default=0, help="índice del monitor donde se ve la repetición")
+    ap.add_argument("--zoom", type=float, default=None, help="fieldOfView de la cámara (el juego usa 40; por omisión 28)")
+    ap.add_argument("--grabadora", default="pantalla", choices=["pantalla", "juego"],
+                    help="pantalla (captura del monitor) o juego (la grabadora interna de la repetición)")
+    ap.add_argument("--sin-bordes", action="store_true",
+                    help="OK para poner WindowMode=2 en game.cfg mientras graba la grabadora del juego")
+    ap.add_argument("--restaurar-ventana", action="store_true", help="regresa WindowMode al valor de la copia")
     ap.add_argument("--habilitar-api", action="store_true", help="pone EnableReplayApi=1 en game.cfg")
     a = ap.parse_args(argv)
 
@@ -51,6 +61,10 @@ def main(argv=None) -> int:
                 backup = lcu.enable_replay_api()
                 print(f"Listo: EnableReplayApi=1. Copia del archivo original: {backup}")
             return 0
+        if a.restaurar_ventana:
+            old = lcu.restore_window_mode()
+            print(f"WindowMode restaurado a {old}." if old is not None else "No había copia de WindowMode que restaurar.")
+            return 0
         if not a.campeon:
             ap.error("falta el campeón")
         params = ReplayOtpParams(
@@ -58,6 +72,8 @@ def main(argv=None) -> int:
             sample=a.muestra, sample_s=a.muestra_s, before=a.antes, after=a.despues, min_s=a.min_s,
             max_s=a.max_s, kinds=tuple(k.strip() for k in a.eventos.split(",") if k.strip()),
             look=a.look, lut=a.lut, enhance=a.realce, keep_open=a.dejar_abierta, output_idx=a.monitor,
+            recorder=a.grabadora, borderless_ok=a.sin_bordes,
+            **({"zoom": a.zoom} if a.zoom is not None else {}),
         ).validate()
 
         if params.game_id is None:
@@ -78,6 +94,8 @@ def main(argv=None) -> int:
 
         job = job_manager.create_job("", "")
         res = processor.record(params, job)
+        lock = res.get("lock_check") or {}
+        print(f"\nCámara: a {lock.get('player')} u del jugador (el siguiente, a {lock.get('nearest_other')} u)")
         print(f"\nListo ({res['windows']} tramos, {res['duration_s']:.0f} s):\n  maestro:  {res['master']}"
               f"\n  vertical: {res['vertical']}\n  crédito:  {res['credit']}")
         return 0

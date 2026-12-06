@@ -5,7 +5,7 @@ import os
 import tempfile
 import unittest
 
-from modules.replay_otp import lcu, opgg, plan, render
+from modules.replay_otp import keys, lcu, opgg, plan, render, replay_api
 from modules.replay_otp.schema import ReplayOtpParams
 
 ME = "puuid-me"
@@ -93,6 +93,11 @@ class WindowsTest(unittest.TestCase):
         self.assertLessEqual(sum(x["end"] - x["start"] for x in w), 60)
         self.assertIn("kill", [e for x in w for e in x["events"]])
         self.assertEqual(w, sorted(w, key=lambda x: x["start"]))
+
+    def test_sample_takes_the_strongest_stretch(self):
+        wins = [{"start": 10.0, "end": 24.0, "events": ["assist"]},
+                {"start": 500.0, "end": 514.0, "events": ["kill", "kill"]}]
+        self.assertEqual(plan.sample_window(wins, 20), {"start": 500.0, "end": 520.0, "events": ["kill", "kill"]})
 
     def test_no_events_no_windows(self):
         self.assertEqual(plan.windows([], 2000), [])
@@ -199,7 +204,132 @@ class ClientHelpersTest(unittest.TestCase):
             lcu.Client(os.path.join(tempfile.gettempdir(), "no-existe", "lockfile"))
 
 
+class CameraTest(unittest.TestCase):
+    PLAYERS = [{"team": "ORDER", "championName": c, "riotIdGameName": n} for c, n in
+               [("Illaoi", "Alex"), ("Briar", "Efe"), ("Viktor", "None"), ("Corki", "PayN"), ("Seraphine", "chais")]] + \
+              [{"team": "CHAOS", "championName": c, "riotIdGameName": n} for c, n in
+               [("Jax", "A"), ("Sylas", "B"), ("Lux", "eapc"), ("Samira", "C"), ("Nautilus", "D")]]
+
+    def test_replay_hotkey_by_team_position(self):
+        self.assertEqual(keys.key_for(self.PLAYERS, "Lux", "eapc"), "e")       # 3rd of the red team
+        self.assertEqual(keys.key_for(self.PLAYERS, "Viktor"), "3")
+        self.assertEqual(keys.key_for(self.PLAYERS, "Lux", "otro"), "e")       # falls back to the champion
+        with self.assertRaises(ValueError):
+            keys.key_for(self.PLAYERS, "Teemo")
+
+    def test_selection_name_has_no_tag(self):
+        self.assertEqual(replay_api.short_name({"riotId": "eapc#LAN", "championName": "Lux"}), "eapc")
+        self.assertEqual(replay_api.short_name(self.PLAYERS[7]), "eapc")
+
+    def test_renamed_player_found_by_champion_and_team(self):
+        renamed = [dict(p, riotIdGameName="otro") if p["championName"] == "Lux" else p for p in self.PLAYERS]
+        team, pos, entry = keys.find_player(renamed, "Lux", "eapc", "CHAOS")
+        self.assertEqual((team, pos, entry["championName"]), ("CHAOS", 2, "Lux"))
+        with self.assertRaises(ValueError):
+            keys.find_player(renamed, "Lux", "eapc", "ORDER")        # wrong team: not guessed
+        self.assertEqual(keys.find_player(renamed, "LUX", "", None)[1], 2)           # case and accents ignored
+
+    def test_candidate_keys_start_with_the_guess(self):
+        self.assertEqual(keys.candidate_keys(self.PLAYERS, "Lux", "eapc"), ["e", "q", "w", "r", "t"])
+
+    def test_unbound_select_keys_are_bound_and_put_back(self):
+        import tempfile
+        text = ('{"files": [{"name": "Input.ini", "sections": [{"name": "GameEvents", "settings": [\n'
+                '  {\n    "name": "evtSelectOrderPlayer2",\n    "value": "[2]"\n  },\n'
+                '  {\n    "name": "evtSelectOrderPlayer3",\n    "value": "[<Unbound>]"\n  },\n'
+                '  {\n    "name": "evtSelectChaosPlayer5",\n    "value": "[<Unbound>]"\n  }\n]}]}]}\n')
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "PersistedSettings.json")
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+            changed = lcu.bind_unbound_select_keys(path)
+            self.assertEqual(changed, {"evtSelectOrderPlayer3": "[3]", "evtSelectChaosPlayer5": "[t]"})
+            self.assertEqual(lcu.keybinds(["evtSelectOrderPlayer3", "evtSelectOrderPlayer2"], path),
+                             {"evtSelectOrderPlayer3": "[3]", "evtSelectOrderPlayer2": "[2]"})
+            self.assertEqual(lcu.bind_unbound_select_keys(path), {})       # nothing left unbound
+            lcu.restore_keybinds(path)
+            with open(path, encoding="utf-8", newline="") as f:
+                self.assertEqual(f.read(), text)                            # byte for byte
+            self.assertFalse(os.path.exists(path + lcu.OVERRIDE_SUFFIX))
+
+    def test_park_point_is_far_from_the_edges(self):
+        x, y = keys.park_point((0, 0, 1920, 1080))
+        self.assertEqual((x, y), (960, 324))
+        self.assertEqual(keys.park_point((1920, 0, 3840, 1080)), (2880, 324))   # second monitor
+
+    def test_lock_ok(self):
+        self.assertTrue(plan.lock_ok({"player": 105, "nearest_other": 2387}))
+        self.assertFalse(plan.lock_ok({"player": 10217, "nearest_other": 4079}))   # Seraphine, 06/12
+        self.assertFalse(plan.lock_ok({"player": 300, "nearest_other": 120}))      # nearer to someone else
+        self.assertFalse(plan.lock_ok({}))
+
+    def test_find_key_tries_the_team_until_one_locks(self):
+        from modules.replay_otp import processor
+        tried = []
+
+        def fake_check(key, zoom, ft, offset, timeline, pid):
+            tried.append((key, ft))
+            return {"player": 90, "nearest_other": 3000} if key == "r" else {"player": 9000, "nearest_other": 400}
+
+        real = processor._check_at
+        processor._check_at = fake_check
+        try:
+            key, check = processor.find_key(["t", "q", "w", "e", "r"], 42, [300.0], 0.0, {}, 1)
+            self.assertEqual((key, check["player"]), ("r", 90))
+            self.assertEqual([k for k, _ in tried], ["t", "q", "w", "e", "r"])
+            processor._check_at = lambda *a: {"player": 9000, "nearest_other": 400}
+            with self.assertRaises(RuntimeError):
+                processor.find_key(["t", "q"], 42, [300.0, 360.0], 0.0, {}, 1)
+        finally:
+            processor._check_at = real
+
+    def test_look_point_and_lock_distance(self):
+        state = {"cameraPosition": {"x": 9118, "y": 1911.85, "z": 2708}, "cameraRotation": {"y": 56.0}}
+        look = replay_api.look_point(state)
+        self.assertAlmostEqual(look[1], 2708 + 1911.85 / 1.4826, delta=2)
+        tl = {"frames": [{"timestamp": 1080300, "participantFrames": {
+            "8": {"position": {"x": 9150, "y": 3950}}, "7": {"position": {"x": 7000, "y": 2500}}}}]}
+        d = plan.lock_distance(tl, 8, 1081, look)
+        self.assertLess(d["player"], 100)
+        self.assertGreater(d["nearest_other"], 2000)
+
+    def test_recording_body(self):
+        b = replay_api.recording_body("C:\\x\\tramo.webm", 100, 120.5)
+        self.assertEqual((b["codec"], b["lossless"], b["framesPerSecond"], b["enforceFrameRate"]), ("webm", True, 60, True))
+        self.assertEqual((b["startTime"], b["endTime"], b["path"]), (100, 120.5, "C:/x/tramo.webm"))
+
+    def test_transcode_to_h264(self):
+        cmd = " ".join(render.transcode_command("a.webm", "a.mp4"))
+        self.assertIn("fps=60,format=yuv420p", cmd)
+        self.assertIn("-an", cmd)
+
+    def test_window_mode_is_restored(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = os.path.join(d, "game.cfg")
+            with open(cfg, "w", encoding="utf-8") as f:
+                f.write("[General]\nEnableReplayApi=1\nWindowMode=0\nHeight=1080\n")
+            lcu.set_window_mode(2, cfg)
+            lcu.set_window_mode(2, cfg)                     # a second call keeps the ORIGINAL copy
+            self.assertEqual(lcu.window_mode(cfg), "2")
+            with open(cfg, "a", encoding="utf-8") as f:     # the game rewrote other lines meanwhile
+                f.write("NewSetting=1\n")
+            self.assertEqual(lcu.restore_window_mode(cfg), "0")
+            self.assertEqual(lcu.window_mode(cfg), "0")
+            with open(cfg, encoding="utf-8") as f:
+                self.assertIn("NewSetting=1", f.read())
+            self.assertIsNone(lcu.restore_window_mode(cfg))  # nothing left to restore
+
+
 class SchemaTest(unittest.TestCase):
+    def test_zoom_and_recorder(self):
+        self.assertEqual(ReplayOtpParams(champion="Lux").validate().zoom, 28.0)
+        with self.assertRaises(ValueError) as cm:
+            ReplayOtpParams(champion="Lux", recorder="juego").validate()
+        self.assertIn("--sin-bordes", str(cm.exception))
+        ReplayOtpParams(champion="Lux", recorder="juego", borderless_ok=True).validate()
+        with self.assertRaises(ValueError):
+            ReplayOtpParams(champion="Lux", zoom=5).validate()
+
     def test_valid(self):
         p = ReplayOtpParams(champion="Lux", riot_id="eapc#LAN", position="medio").validate()
         self.assertEqual(p.position, "mid")

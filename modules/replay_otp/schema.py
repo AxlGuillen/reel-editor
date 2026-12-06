@@ -6,6 +6,11 @@ from dataclasses import dataclass, field
 from modules.editing import effects
 from modules.replay_otp import lcu, plan
 
+# fieldOfView of the camera: the game uses 40; 28 chosen by Axl (05/12) from
+# the 40/32/28/24 sheets: Lux much bigger and the fight still in frame.
+DEFAULT_ZOOM = 28.0
+RECORDERS = ("pantalla", "juego")
+
 
 @dataclass
 class ReplayOtpParams:
@@ -26,6 +31,9 @@ class ReplayOtpParams:
     enhance: int = 0                  # vertical_convert's enhancement, 0–100
     keep_open: bool = False           # leave the replay open at the end
     output_idx: int = 0               # the monitor where the replay plays
+    zoom: float = DEFAULT_ZOOM        # the camera's fieldOfView (the game's own is 40)
+    recorder: str = "pantalla"        # pantalla (ddagrab) / juego (the game's recorder)
+    borderless_ok: bool = False       # the user's OK to set WindowMode=2 while recording
 
     def validate(self) -> "ReplayOtpParams":
         problems = []
@@ -57,6 +65,13 @@ class ReplayOtpParams:
             problems.append(f"No está el LUT «{self.lut}» en assets/luts.")
         if not (0 <= self.enhance <= 100):
             problems.append("El realce va de 0 a 100.")
+        if not (10 <= self.zoom <= 60):
+            problems.append("El zoom (fieldOfView) va de 10 a 60; el juego usa 40.")
+        if self.recorder not in RECORDERS:
+            problems.append(f"La grabadora es «pantalla» o «juego» (llegó «{self.recorder}»).")
+        elif self.recorder == "juego" and not self.borderless_ok:
+            problems.append("La grabadora del juego necesita WindowMode=2 (sin bordes) mientras graba: "
+                            "confírmalo con --sin-bordes (se guarda una copia de game.cfg y se restaura al terminar).")
         if problems:
             raise ValueError(" ".join(problems))
         return self
