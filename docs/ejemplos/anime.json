@@ -1,0 +1,419 @@
+{
+ "tipo": "anime",
+ "nombre": "anime-dia11",
+ "salida": "Dia 11 - cuerpo (motor).mp4",
+ "preview": "vista previa Dia 11 (motor).mp4",
+ "trabajo": "trabajo",
+ "lufs": -16,
+ "fuentes": {
+  "e40": {
+   "archivo": "C:/Users/axl15/Downloads/[Trix] Shingeki no Kyojin - AV1/Season 3/[Trix] Shingeki no Kyojin S03E03 (40) (BD 1080p AV1) [4DCF8545].mkv",
+   "planos": {
+    "archivo": "C:/Users/axl15/Videos/ReelForge/Edits/Erwin - Shingeki - edit/_analisis/planos/planos.json",
+    "base": 400000
+   },
+   "subtitulos": []
+  },
+  "e51": {
+   "archivo": "C:/Users/axl15/Downloads/[Trix] Shingeki no Kyojin - AV1/Season 3/[Trix] Shingeki no Kyojin S03E14 (51) (BD 1080p AV1) [480C3BE4].mkv",
+   "planos": {
+    "archivo": "C:/Users/axl15/Videos/ReelForge/Edits/Erwin - Shingeki - edit/_analisis/planos/planos.json",
+    "base": 510000
+   },
+   "subtitulos": [
+    ["5:12.200", "5:14.200", "¡Por la humanidad…"],
+    ["5:14.600", "5:17.300", "…entreguen sus corazones!"],
+    ["14:20.940", "14:25.940", "En algún momento me vi dando órdenes\ny animando a mis subordinados."],
+    ["14:27.200", "14:29.890", "Les ordenaba entregar su corazón a la humanidad."],
+    ["14:31.300", "14:33.700", "Así los engañé a todos."],
+    ["14:34.400", "14:36.300", "Incluso a mí."],
+    ["14:37.460", "14:40.600", "Y por eso ahora estoy parado sobre una montaña…"],
+    ["14:41.820", "14:43.600", "…hecha de sus cadáveres."]
+   ]
+  },
+  "e53": {
+   "archivo": "C:/Users/axl15/Downloads/[Trix] Shingeki no Kyojin - AV1/Season 3/[Trix] Shingeki no Kyojin S03E16 (53) (BD 1080p AV1) [EB98166F].mkv",
+   "planos": {
+    "archivo": "C:/Users/axl15/Videos/ReelForge/Edits/Erwin - Shingeki - edit/_analisis/planos/planos.json",
+    "base": 530000
+   },
+   "subtitulos": [
+    ["17:47.110", "17:49.190", "Peleaste bien."],
+    ["17:50.050", "17:53.310", "Sin ti nunca habríamos llegado hasta aquí."],
+    ["17:55.300", "17:57.600", "Yo tomo la decisión."],
+    ["17:59.200", "18:01.890", "Renuncia a tu sueño y muere."],
+    ["18:01.890", "18:04.190", "Lleva a los reclutas al infierno."],
+    ["18:05.210", "18:08.700", "Y yo mataré al Titán Bestia."],
+    ["20:25.870", "20:28.230", "¿Vamos a salir todos…"],
+    ["20:29.170", "20:30.960", "…a morir?"],
+    ["20:31.690", "20:32.720", "Sí."],
+    ["20:33.470", "20:36.430", "Si de todos modos vamos a morir…"],
+    ["20:37.790", "20:39.470", "¿nos está diciendo que muramos peleando?"],
+    ["20:40.350", "20:41.730", "Sí."],
+    ["20:41.730", "20:44.950", "No… si voy a morir pase lo que pase…"],
+    ["20:44.950", "20:49.070", "aunque muera desobedeciendo órdenes…"],
+    ["20:49.070", "20:50.730", "va a dar lo mismo, ¿no?"],
+    ["20:51.310", "20:52.690", "Tienes toda la razón."],
+    ["20:54.370", "20:56.350", "No tiene ningún sentido."],
+    ["20:56.350", "20:58.930", "Las esperanzas o sueños que hayas tenido…"],
+    ["21:00.030", "21:03.210", "lo afortunada que haya sido tu vida…"],
+    ["21:03.890", "21:07.030", "nada importa cuando te destrozan las piedras."],
+    ["21:07.030", "21:09.000", "Todos vamos a morir algún día."],
+    ["21:10.110", "21:12.510", "¿Eso quiere decir que la vida no tiene sentido?"],
+    ["21:13.450", "21:16.710", "¿Fue inútil que naciéramos?"],
+    ["21:18.050", "21:20.690", "¿También nuestros compañeros caídos?"],
+    ["21:20.690", "21:24.940", "¿Sus vidas tampoco tuvieron sentido?"],
+    ["21:26.210", "21:27.710", "¡No!"],
+    ["21:27.710", "21:30.570", "¡Nosotros somos los que le damos\nsentido a su sacrificio!"],
+    ["21:31.170", "21:34.070", "¡A nuestros compañeros y a sus muertes valientes!"],
+    ["21:34.490", "21:38.320", "¡Nuestro deber como sobrevivientes\nes recordarlos!"],
+    ["21:38.930", "21:43.700", "¡Moriremos aquí confiando en que los que sobrevivan\nle den sentido a nuestra vida!"],
+    ["21:44.190", "21:49.580", "¡Es nuestra única forma de rebelarnos\ncontra este mundo cruel!"],
+    ["21:50.290", "21:51.840", "¡Enfurezcan, soldados!"],
+    ["21:52.490", "21:54.340", "¡Griten, soldados!"],
+    ["21:54.690", "21:57.350", "¡Peleen, soldados!"]
+   ]
+  },
+  "e54": {
+   "archivo": "C:/Users/axl15/Downloads/[Trix] Shingeki no Kyojin - AV1/Season 3/[Trix] Shingeki no Kyojin S03E17 (54) (BD 1080p AV1) [80F054C8].mkv",
+   "planos": {
+    "archivo": "C:/Users/axl15/Videos/ReelForge/Edits/Erwin - Shingeki - edit/_analisis/planos/planos.json",
+    "base": 540000
+   },
+   "subtitulos": [
+    ["7:47.450", "7:51.650", "¿Por qué… sigo vivo?"]
+   ]
+  },
+  "e55": {
+   "archivo": "C:/Users/axl15/Downloads/[Trix] Shingeki no Kyojin - AV1/Season 3/[Trix] Shingeki no Kyojin S03E18 (55) (BD 1080p AV1) [7BB7E0E4].mkv",
+   "planos": {
+    "archivo": "C:/Users/axl15/Videos/ReelForge/Edits/Erwin - Shingeki - edit/_analisis/planos/planos.json",
+    "base": 550000
+   },
+   "subtitulos": [
+    ["19:04.660", "19:05.990", "¿Erwin?"],
+    ["19:07.200", "19:09.400", "Señor…"],
+    ["19:09.400", "19:16.300", "¿Cómo sabe con certeza que no hay nadie\ndel otro lado de los muros?"]
+   ]
+  },
+  "e56": {
+   "archivo": "C:/Users/axl15/Downloads/[Trix] Shingeki no Kyojin - AV1/Season 3/[Trix] Shingeki no Kyojin S03E19 (56) (BD 1080p AV1) [B7739888].mkv",
+   "planos": {
+    "archivo": "C:/Users/axl15/Videos/ReelForge/Edits/Erwin - Shingeki - edit/_analisis/planos/planos.json",
+    "base": 560000
+   },
+   "subtitulos": []
+  },
+  "e58": {
+   "archivo": "C:/Users/axl15/Downloads/[Trix] Shingeki no Kyojin - AV1/Season 3/[Trix] Shingeki no Kyojin S03E21 (58) (BD 1080p AV1) [FD676D87].mkv",
+   "planos": {
+    "archivo": "C:/Users/axl15/Videos/ReelForge/Edits/Erwin - Shingeki - edit/_analisis/planos/planos.json",
+    "base": 580000
+   },
+   "subtitulos": []
+  }
+ },
+ "voz": {
+  "carpeta": "C:/Users/axl15/Videos/ReelForge/Edits/Erwin - Shingeki - edit/audio/voz-clon"
+ },
+ "texto": {
+  "arreglos": {
+   "Dia": "Día",
+   "11": "once",
+   "100": "cien",
+   "temía": "tenía",
+   "revela": "rebela",
+   "haber": "ver",
+   "bestia": "Bestia",
+   "aún": "aun",
+   "hacen": "hace·en",
+   "sólo": "solo"
+  },
+  "frases_arreglo": [
+   ["Recordándolo cruel", "Recordando lo·cruel"],
+   ["Entonces, vivir", "¿Entonces·vivir"]
+  ]
+ },
+ "musica": {
+  "archivo": "C:/Users/axl15/Videos/ReelForge/Edits/_musica-dominio-publico/Chopin - Nocturno do sostenido menor B49 (Frank Levy, dominio publico).flac",
+  "volumen": 0.05
+ },
+ "qa": {},
+ "portada": {
+  "carpeta": "portadas",
+  "dia": "DÍA 11",
+  "nombre": "ERWIN",
+  "variantes": [
+   {
+    "id": "a_carga",
+    "toma": "e53 21:53",
+    "foco": 0.5
+   },
+   {
+    "id": "h_sonrisa",
+    "toma": "e53 18:16",
+    "foco": 0.56, "oscuro": 0.85
+   },
+   {
+    "id": "c_nino",
+    "toma": "e40 18:39.8",
+    "foco": 0.52
+   },
+   {
+    "id": "b_grito",
+    "toma": "e53 21:50.8",
+    "foco": 0.53
+   }
+  ]
+ },
+ "bloques": [
+  {
+   "voz": "a01",
+   "tomas": [
+    ["e51 5:06.100"]
+   ]
+  },
+  {
+   "voz": "a02",
+   "tomas": [
+    ["e40 18:47.500", 2.4],
+    ["e40 19:16.600", 4.4],
+    ["e40 19:24.100", 6.3],
+    ["e40 19:36.200", 7.8],
+    ["e53 18:30.200", 10.4],
+    ["e55 18:47.100"]
+   ]
+  },
+  {
+   "voz": "a03",
+   "tomas": [
+    ["e51 4:50.000", 3.7],
+    ["e51 5:01.600"]
+   ]
+  },
+  {
+   "original": ["e51 5:12.200", "e51 5:17.300"]
+  },
+  {
+   "voz": "a04",
+   "tomas": [
+    ["e40 18:18.600", 1.6],
+    ["e40 18:22.100", 8.6],
+    ["e40 18:35.800", 10.0],
+    ["e40 18:38.500"]
+   ]
+  },
+  {
+   "voz": "a05",
+   "tomas": [
+    ["e40 18:41.500", 1.7],
+    ["e40 18:51.000", 6.5],
+    ["e40 19:02.100", 9.8],
+    ["e40 19:07.900", 12.0],
+    ["e40 18:45.000"]
+   ]
+  },
+  {
+   "voz": "a06",
+   "tomas": [
+    ["e40 19:20.900", 2.4],
+    ["e40 19:29.400"]
+   ]
+  },
+  {
+   "voz": "a07",
+   "tomas": [
+    ["e40 20:28.700", 1.3],
+    ["e40 20:32.900", 6.0],
+    ["e40 20:44.600"]
+   ]
+  },
+  {
+   "voz": "a08",
+   "tomas": [
+    ["e53 17:10.100", 3.8],
+    ["e53 17:16.400", 7.9],
+    ["e40 20:09.900"]
+   ]
+  },
+  {
+   "voz": "a09",
+   "tomas": [
+    ["e51 13:37.400", 2.7],
+    ["e51 13:41.300", 8.6],
+    ["e51 13:51.700", 10.9],
+    ["e56 14:51.900"]
+   ]
+  },
+  {
+   "voz": "a10b",
+   "tomas": [
+    ["e51 13:23.100", 1.9],
+    ["e51 14:11.400"]
+   ]
+  },
+  {
+   "original": ["e51 14:20.900", "e51 14:43.700"],
+   "imagen": [
+    ["e51 14:20.900", 9.0],
+    ["e51 13:16.600", 1.4],
+    ["e51 14:31.300"]
+   ]
+  },
+  {
+   "voz": "a11b",
+   "tomas": [
+    ["e51 14:44.500", 2.6],
+    ["e51 14:49.800"]
+   ]
+  },
+  {
+   "voz": "a12",
+   "tomas": [
+    ["e51 13:29.900", 1.5],
+    ["e56 15:26.100", 3.6],
+    ["e53 18:35.000", 6.7],
+    ["e53 19:21.700", 9.5],
+    ["e53 19:30.500", 12.3],
+    ["e53 19:02.300"]
+   ]
+  },
+  {
+   "voz": "a13",
+   "tomas": [
+    ["e53 16:13.700", 1.1],
+    ["e53 16:27.900", 5.1],
+    ["e53 17:01.800", 8.1],
+    ["e53 17:05.300"]
+   ]
+  },
+  {
+   "voz": "a14",
+   "tomas": [
+    ["e53 17:33.800", 4.6],
+    ["e53 16:21.100", 6.4],
+    ["e55 18:22.400", 10.4],
+    ["e56 18:19.100", 14.5],
+    ["e55 19:39.600"]
+   ]
+  },
+  {
+   "voz": "a15",
+   "tomas": [
+    ["e53 15:38.500", 2.0],
+    ["e53 17:44.460"]
+   ]
+  },
+  {
+   "original": ["e53 17:47.000", "e53 18:13.000"]
+  },
+  {
+   "voz": "a16b",
+   "tomas": [
+    ["e53 19:42.900"]
+   ]
+  },
+  {
+   "original": ["e53 20:25.700", "e53 21:57.350"]
+  },
+  {
+   "voz": "a17",
+   "tomas": [
+    ["e54 2:20.900", 2.4],
+    ["e54 3:08.800", 4.6],
+    ["e54 3:12.500", 8.3],
+    ["e54 3:16.300", 11.1],
+    ["e54 3:34.600"]
+   ]
+  },
+  {
+   "voz": "a18",
+   "tomas": [
+    ["e54 3:37.800", 0.9],
+    ["e54 4:59.000", 1.8],
+    ["e54 5:42.500", 2.85],
+    ["e54 5:56.200", 4.95],
+    ["e55 21:04.400"]
+   ]
+  },
+  {
+   "original": ["e54 7:47.450", "e54 7:51.650"],
+   "imagen": [
+    ["e54 7:51.850", 1.9],
+    ["e54 7:53.750"]
+   ]
+  },
+  {
+   "voz": "a19",
+   "tomas": [
+    ["e55 20:56.100"]
+   ]
+  },
+  {
+   "voz": "a20",
+   "tomas": [
+    ["e55 19:55.700", 3.37],
+    ["e55 18:55.490"]
+   ]
+  },
+  {
+   "original": ["e55 19:04.500", "e55 19:16.300"]
+  },
+  {
+   "voz": "a21",
+   "tomas": [
+    ["e55 19:16.800", 3.4],
+    ["e55 18:40.900", 6.7],
+    ["e55 18:44.900", 8.5],
+    ["e55 18:37.400", 10.9],
+    ["e55 21:18.900"]
+   ]
+  },
+  {
+   "voz": "a22",
+   "tomas": [
+    ["e55 21:27.900", 2.0],
+    ["e55 21:40.400", 5.0],
+    ["e53 19:09.400", 7.6],
+    ["e53 20:17.700"]
+   ]
+  },
+  {
+   "voz": "a23",
+   "tomas": [
+    ["e56 16:17.600", 2.8],
+    ["e56 17:03.600", 5.2],
+    ["e56 16:48.400", 9.2],
+    ["e58 16:50.600", 11.5],
+    ["e56 17:50.500", 14.3],
+    ["e56 17:56.500", 15.8],
+    ["e56 17:58.200", 17.1],
+    ["e55 21:34.400"]
+   ]
+  },
+  {
+   "voz": "a24",
+   "tomas": [
+    ["e55 19:21.800", 1.3],
+    ["e56 18:00.600", 3.3],
+    ["e51 14:16.700", 4.7],
+    ["e51 14:55.100", 9.7],
+    ["e55 21:46.900"]
+   ]
+  },
+  {
+   "voz": "a25",
+   "tomas": [
+    ["e51 15:01.800", 2.3],
+    ["e51 4:31.400"]
+   ]
+  },
+  {
+   "voz": "a26",
+   "tomas": [
+    ["e51 4:40.200"]
+   ],
+   "colchon": 1.2
+  }
+ ]
+}

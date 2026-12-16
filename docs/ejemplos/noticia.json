@@ -1,0 +1,188 @@
+{
+  "nombre": "jinetes-nate",
+  "salida": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/motor/nate/jinetes-nate-motor.mp4",
+  "preview": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/motor/nate/jinetes-nate-motor - vista previa.mp4",
+  "trabajo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/motor/nate/trabajo",
+  "fps": 30,
+  "cola": 0.6,
+  "video": {"preset": "p5"},
+  "laminas": {
+    "carpeta": "C:/Users/axl15/Proyectos GIT/presentacion-diego/creator/jinetes-nate/video-out/laminas-arriba",
+    "reposo": "j2-reposo",
+    "tiempos": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/tiempos.json"
+  },
+  "transicion": {"entre": "slideleft", "minimo": 0.45},
+  "bloques": {
+    "pausa": 0.3,
+    "voz": {"nivelar": false},
+    "clip": {
+      "ajuste": "contener",
+      "relleno": true,
+      "subtitulos": true,
+      "censura": {"palabras": ["concha", "culo", "pija", "chingar"]},
+      "audio": {"nivelar": {"lufs": -18, "max": 19}, "limite": 1.0, "fade_in": 0, "fade_out": 0}
+    },
+    "orden": [
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p01.wav"},
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c01_jade.mp4",
+        "credito": ["kick", "elmiillor"],
+        "subtitulos": [[0.5, 2.5, "Solo ha parado a Nate"], [10.5, 14, "Ni uno ha parado a Nate, ni uno, ni entre tres"]],
+        "censura": false,
+        "ajuste": "cubrir"
+      },
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p02.wav"},
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p03.wav"},
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c02_inter.mp4",
+        "credito": ["kick", "elmiillor"],
+        "subtitulos": [
+          [0, 2, "Yo no, yo no"],
+          [2, 4, "Al Jayce, al Jayce"],
+          [4, 6.5, "Jade, vas a ser mi play, ¿vale?"],
+          [6.5, 9, "Jugaremos a tu level 6 a matar al tonto ese"],
+          [9, 11, "porque ese es un inter"],
+          [11, 15.5, "Ese tío, si tocamos su línea, explota"]
+        ],
+        "censura": false
+      },
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p04.wav"},
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c03_botardo.mp4",
+        "credito": ["kick", "elmiillor"]
+      },
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p05.wav"},
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c04_coscu.mp4",
+        "credito": ["kick", "coscu"],
+        "subtitulos": [[1.5, 8, "¡NATEEEEEE!"], [8.5, 11.5, "¡FRACASADOOOO!"]],
+        "censura": false
+      },
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p06.wav"},
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c05_hilo.mp4",
+        "credito": ["kick", "nateruu"]
+      },
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p07.wav"},
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c06_humilla.mp4",
+        "credito": ["kick", "nateruu"]
+      },
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p08.wav"},
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/m1_amor.mp4",
+        "credito": ["x", "@iWill_Die_At_27"],
+        "subtitulos": false
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c07_teamo.mp4",
+        "credito": ["kick", "nateruu"],
+        "subtitulos": [
+          [0, 5, "Hola, hola rym, te amo"],
+          [5, 9.5, "Espera, espera, no corten, no saquen clip de eso"],
+          [9.5, 12.5, "No, no, no saquen clip de eso"]
+        ],
+        "censura": false
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c08_feliz.mp4",
+        "credito": ["kick", "nateruu"],
+        "subtitulos": [
+          [2, 3, "Esa fue por rym"],
+          [3, 7, "Es el día más feliz de mi vida"],
+          [7, 9, "¿Por qué?"],
+          [9, 11, "Porque vino rym a mi chat"],
+          [11, 12, "Y soy fan"],
+          [12, 14.5, "¿Te gusta rym?"]
+        ],
+        "censura": false
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/m2_chibi.mp4",
+        "credito": ["x", "@Thiago93456502"],
+        "subtitulos": false
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c09_desmayo.mp4",
+        "credito": ["kick", "nateruu"],
+        "subtitulos": [
+          [0, 3, "¡Punto para Héctor!"],
+          [3, 5, "Y volvemos"],
+          [5, 8, "Gracias a Dios que no está rym, porque si no me desmayo"],
+          [8, 12.5, "¿Cómo? No, joda, joda, joda"]
+        ],
+        "censura": false
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c11_wintrade.mp4",
+        "credito": ["x", "@Spacekinnof"],
+        "subtitulos": [
+          [1, 4, "Nate, por favor"],
+          [4, 8, "¿Qué pasó?"],
+          [10, 11.5, "Un pequeño wintrade"],
+          [11.5, 19, "No, no, no, es que no hay más… pará, pará"],
+          [19, 24, "Pará, pará, pará"]
+        ],
+        "censura": false
+      },
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p09.wav"},
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/montaje/c10_cafe.mp4",
+        "credito": ["kick", "nateruu"],
+        "subtitulos": [
+          [0.5, 2.5, "Me estoy por desmayar en serio"],
+          [2.5, 5.5, "Si yo gano"],
+          [5.5, 8.5, "te invito a tomar un café"],
+          [8.5, 10.5, "Wow"],
+          [10.5, 14.5, "¿Aceptás?"],
+          [14.5, 17, "Seis horas para esto"]
+        ],
+        "censura": false
+      },
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p10.wav"},
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p11.wav"},
+      {"archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/voz/p12.wav"}
+    ]
+  },
+  "subtitulos": {"dispositivo": "cpu", "posicion": ["centro", 1448]},
+  "abajo": {
+    "seguidos": [
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/clips/31_ojoninja.mp4",
+        "desde": 0,
+        "hasta": 20
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/clips/27_ese-dano.mp4",
+        "desde": 0,
+        "hasta": 16
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/clips/28_doble-kill.mp4",
+        "desde": 44,
+        "hasta": 53
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/clips/24_golazo.mp4",
+        "desde": 0,
+        "hasta": 12
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/clips/37_coscu-por-rym.mp4",
+        "desde": 0,
+        "hasta": 20
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/clips/02_traicion-por-rym.mp4",
+        "desde": 0,
+        "hasta": 16
+      },
+      {
+        "archivo": "C:/Users/axl15/Videos/ReelForge/Motor/noticias/s02-nate/clips/16_mira-la-camara.mp4",
+        "desde": 0,
+        "hasta": 24
+      }
+    ]
+  },
+  "qa": {"congelados_ok": [[163.9, 166.8], [194.6, 197.5]], "rms_min": -40}
+}

@@ -1,0 +1,342 @@
+{
+ "nombre": "erde-hoy-toca",
+ "fps": 30,
+ "lufs": -16,
+ "cola": 0.828792,
+ "salida": "erde-motor.mp4",
+ "preview": "erde-motor - vista previa.mp4",
+ "laminas": {
+  "carpeta": "C:/Users/axl15/Proyectos GIT/presentacion-diego/creator/erde-hoy-toca/video-out/laminas-arriba/",
+  "tiempos": [
+   [
+    "er-portada",
+    0
+   ],
+   [
+    "er-academia",
+    16.65
+   ],
+   [
+    "er-cita-academia",
+    29.91
+   ],
+   [
+    "er-sin-equipo",
+    42.91
+   ],
+   [
+    "er-capitan",
+    57.35
+   ],
+   [
+    "er-nrg",
+    64.85
+   ],
+   [
+    "er-cita-bano",
+    73.52
+   ],
+   [
+    "er-fuera",
+    82.97
+   ],
+   [
+    "er-cita-penca",
+    89.44
+   ],
+   [
+    "er-familia",
+    98.19
+   ],
+   [
+    "er-cita-familia",
+    101.02
+   ],
+   [
+    "er-shanghai",
+    111.05
+   ],
+   [
+    "er-final",
+    130.0
+   ],
+   [
+    "er-escenario",
+    152.95
+   ],
+   [
+    "er-cita-escenario",
+    156.05
+   ],
+   [
+    "er-hoy",
+    167.95
+   ],
+   [
+    "er-opinion",
+    179.8
+   ],
+   [
+    "er-pregunta",
+    198.3
+   ],
+   [
+    "er-final-comentarios",
+    203.8
+   ]
+  ]
+ },
+ "voz": "C:/Users/axl15/Videos/SoloQ Valorant/erde/voz/voz_completa.wav",
+ "abajo": {
+  "fuentes": {
+   "s_12015": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/final/s_12015.mp4",
+    "credito": "FINAL DE CHAMPIONS 2026 · VCT"
+   },
+   "leviatan-2024": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/leviatan-2024.mp4",
+    "credito": "LEVIATAN · 2024",
+    "filtro": "crop=760:873:1060:100,scale=1080:1240"
+   },
+   "leviatan-2027": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/leviatan-2027.mp4",
+    "credito": "LEVIATAN · PRESENTACION 2027",
+    "filtro": "scale=-2:1665,crop=1080:1240:(iw-1080)/2:(ih-1240)/2"
+   },
+   "esports-la-0609": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/esports-la-0609.mp4",
+    "credito": "VALORANT ESPORTS LA · 6 SEP 2026"
+   },
+   "s_0": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/final/s_0.mp4",
+    "credito": "FINAL DE CHAMPIONS 2026 · VCT"
+   },
+   "s_235": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/final/s_235.mp4",
+    "credito": "FINAL DE CHAMPIONS 2026 · VCT"
+   },
+   "s_595": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/final/s_595.mp4",
+    "credito": "FINAL DE CHAMPIONS 2026 · VCT"
+   },
+   "s_55": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/final/s_55.mp4",
+    "credito": "FINAL DE CHAMPIONS 2026 · VCT"
+   },
+   "s_1490": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/final/s_1490.mp4",
+    "credito": "FINAL DE CHAMPIONS 2026 · VCT"
+   },
+   "s_3255": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/final/s_3255.mp4",
+    "credito": "FINAL DE CHAMPIONS 2026 · VCT"
+   },
+   "s_11840": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/final/s_11840.mp4",
+    "credito": "FINAL DE CHAMPIONS 2026 · VCT"
+   },
+   "escenario-final": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/erde/fuentes/escenario-final.mp4",
+    "credito": "ESCENARIO 18 OCT 2026 · VIA ALERTA GEEK",
+    "filtro": "scale=1080:-2,crop=1080:1240:0:560"
+   }
+  },
+  "tramos": [
+   {
+    "fuente": "s_12015",
+    "en": 0.0,
+    "desde": 30.0
+   },
+   {
+    "fuente": "leviatan-2024",
+    "en": 16.65,
+    "desde": 60.0
+   },
+   {
+    "fuente": "leviatan-2024",
+    "en": 29.91,
+    "desde": 308.1
+   },
+   {
+    "fuente": "leviatan-2027",
+    "en": 42.91,
+    "desde": 140.0
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 51.8,
+    "desde": 150.0
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 57.35,
+    "desde": 160.0
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 64.85,
+    "desde": 200.0
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 73.52,
+    "desde": 118.0
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 79.17,
+    "desde": 140.3
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 82.97,
+    "desde": 30.0
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 89.44,
+    "desde": 41.15
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 98.19,
+    "desde": 345.0
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 101.02,
+    "desde": 360.75
+   },
+   {
+    "fuente": "esports-la-0609",
+    "en": 105.52,
+    "desde": 371.72
+   },
+   {
+    "fuente": "s_0",
+    "en": 111.05,
+    "desde": 0.0
+   },
+   {
+    "fuente": "s_235",
+    "en": 117.05,
+    "desde": 5.0
+   },
+   {
+    "fuente": "s_595",
+    "en": 123.55,
+    "desde": 5.0
+   },
+   {
+    "fuente": "s_55",
+    "en": 130.0,
+    "desde": 5.0
+   },
+   {
+    "fuente": "s_1490",
+    "en": 132.4,
+    "desde": 7.0
+   },
+   {
+    "fuente": "s_3255",
+    "en": 135.0,
+    "desde": 15.0
+   },
+   {
+    "fuente": "s_11840",
+    "en": 137.5,
+    "desde": 8.0
+   },
+   {
+    "fuente": "s_11840",
+    "en": 143.2,
+    "desde": 26.0
+   },
+   {
+    "fuente": "s_12015",
+    "en": 148.2,
+    "desde": 10.0
+   },
+   {
+    "fuente": "escenario-final",
+    "en": 152.95,
+    "desde": 1.0
+   },
+   {
+    "fuente": "escenario-final",
+    "en": 156.05,
+    "desde": 4.55
+   },
+   {
+    "fuente": "escenario-final",
+    "en": 163.9,
+    "desde": 17.5
+   },
+   {
+    "fuente": "escenario-final",
+    "en": 167.6,
+    "desde": 9.0
+   },
+   {
+    "fuente": "s_12015",
+    "en": 167.95,
+    "desde": 45.0
+   },
+   {
+    "fuente": "leviatan-2027",
+    "en": 172.55,
+    "desde": 266.0
+   },
+   {
+    "fuente": "s_12015",
+    "en": 179.8,
+    "desde": 55.0
+   },
+   {
+    "fuente": "s_12015",
+    "en": 198.3,
+    "desde": 85.0
+   },
+   {
+    "fuente": "s_12015",
+    "en": 203.8,
+    "desde": 0.0
+   }
+  ]
+ },
+ "musica": {
+  "pistas": [
+   "C:/Users/axl15/Videos/SoloQ Valorant/musica/NIGHTFALL.mp3"
+  ],
+  "volumen": 0.03,
+  "fade_in": 0.05,
+  "fade_out": 2
+ },
+ "ducking": {
+  "factor": 0.4,
+  "rampa": 0.05,
+  "rangos": [
+   [
+    29.91,
+    42.91
+   ],
+   [
+    73.52,
+    82.97
+   ],
+   [
+    89.44,
+    98.19
+   ],
+   [
+    101.02,
+    106.9
+   ],
+   [
+    156.05,
+    167.95
+   ]
+  ]
+ },
+ "transicion": null
+}

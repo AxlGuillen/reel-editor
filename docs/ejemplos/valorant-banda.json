@@ -1,0 +1,166 @@
+{
+ "nombre": "valorant-banda",
+ "salida": "valorant-banda.mp4",
+ "preview": "valorant-banda - vista previa.mp4",
+ "trabajo": "trabajo",
+ "fps": 30,
+ "lufs": -20,
+ "laminas": {
+  "carpeta": "C:/Users/axl15/Proyectos GIT/presentacion-diego/creator/soloq-val-d20/video-out/laminas-arriba",
+  "tiempos": [
+   [
+    "d20-elo-top10",
+    0
+   ],
+   [
+    "d20-casual-top10",
+    12.76
+   ],
+   [
+    "d20-franluque",
+    19.02
+   ]
+  ]
+ },
+ "voz": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 20/voz/p2.wav",
+ "abajo": {
+  "fuentes": {
+   "w": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/mmr/clips/willow_3k.mp4",
+    "audio": {
+     "volumen": 0.07
+    }
+   },
+   "a": {
+    "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/mmr/clips/azazin_pena.mp4",
+    "audio": {
+     "volumen": 0.07
+    }
+   }
+  },
+  "tramos": [
+   {
+    "fuente": "w",
+    "en": 0,
+    "desde": 0
+   },
+   {
+    "fuente": "a",
+    "en": 8,
+    "desde": 5
+   }
+  ]
+ },
+ "momentos": [
+  {
+   "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 20/montaje/franluque-cancion.mp4",
+   "en": "d20-franluque",
+   "desde": 4,
+   "dur": 8
+  }
+ ],
+ "musica": {
+  "pistas": [
+   "C:/Users/axl15/Videos/SoloQ Valorant/musica/VISIONS.mp3"
+  ],
+  "volumen": 0.03
+ },
+ "ducking": {
+  "con": [
+   "momentos"
+  ],
+  "factor": 0
+ },
+ "pistas": [
+  {
+   "id": "camaras",
+   "tamano": [
+    430,
+    null
+   ],
+   "posicion": [
+    24,
+    790
+   ],
+   "radio": 18,
+   "borde": {
+    "ancho": 4,
+    "color": "#ff4655"
+   },
+   "clips": [
+    {
+     "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/mmr/clips/willow_3k.mp4",
+     "en": 0,
+     "fin": 8,
+     "desde": 0,
+     "recorte": [
+      500,
+      318,
+      16,
+      102
+     ]
+    },
+    {
+     "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/mmr/clips/azazin_pena.mp4",
+     "en": 8,
+     "fin": 19.02,
+     "desde": 5,
+     "recorte": [
+      334,
+      306,
+      106,
+      94
+     ]
+    },
+    {
+     "archivo": "C:/Users/axl15/Videos/SoloQ Valorant/Dia 20/montaje/franluque-cancion.mp4",
+     "con": "momento-1",
+     "desde": 4,
+     "recorte": [
+      494,
+      320,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "creditos",
+   "tipo": "texto",
+   "tam": 28,
+   "ancla": [
+    "izquierda",
+    "arriba"
+   ],
+   "posicion": [
+    24,
+    735
+   ],
+   "caja": {
+    "color": "#0f1923d9",
+    "margen": [
+     14,
+     8
+    ],
+    "radio": 8
+   },
+   "clips": [
+    {
+     "texto": "twitch:ntwillow",
+     "en": 0,
+     "fin": 8
+    },
+    {
+     "texto": "twitch:azazins_",
+     "en": 8,
+     "fin": 19.02
+    },
+    {
+     "texto": "twitch:FranLuque10",
+     "con": "momento-1"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+  "nombre": "guia-sylas-mid",
+  "fps": 60,
+  "lufs": -20,
+  "salida": "C:/Users/axl15/Videos/ReelForge/Motor/sylas/guia-sylas-motor.mp4",
+  "preview": "C:/Users/axl15/Videos/ReelForge/Motor/sylas/guia-sylas-motor-preview.mp4",
+  "laminas": {
+    "carpeta": "C:/Users/axl15/Proyectos GIT/presentacion-diego/creator/mejor-sylas/video-out/laminas-arriba",
+    "tiempos": "C:/Users/axl15/Proyectos GIT/presentacion-diego/creator/mejor-sylas/voz-tiempos.json"
+  },
+  "voz": "C:/Users/axl15/Videos/Guias/trabajo/sylas/voz/voz-sylas.wav",
+  "abajo": {
+    "archivo": "C:/Users/axl15/Proyectos GIT/reel-editor/outputs/replay_otp/Sylas_2026-12-15/vertical_sin_escritorio.mp4"
+  },
+  "musica": {
+    "volumen": 0.02,
+    "pistas": [
+      "C:/Users/axl15/Videos/SoloBoom/musica/Passengers. (feat. chromonicci).mp3",
+      "C:/Users/axl15/Videos/SoloBoom/musica/new space (feat. chief.).mp3"
+    ]
+  }
+}

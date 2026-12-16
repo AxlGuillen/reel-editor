@@ -19,6 +19,10 @@ python -m core.montage <video.json> --sobrescribir
 python -m core.montage tiempos <voz.wav> <guion-marcado.txt> <voz-tiempos.json>   # Whisper large-v3
 ```
 
+**Ejemplos completos de videos reales**, en `docs/ejemplos/` (para copiar la forma; sus archivos de `Videos` pueden ya no
+estar): `guia.json` (Sylas), `hoy-toca.json` (erde), `noticia.json` (Nate), `anime.json` (Día 11), `valorant-banda.json`
+(banda arriba, cámara en recuadro y momento) y `pistas.json` (montaje libre).
+
 Salida: 0 bien · 1 falló el QA o FFmpeg · 2 el JSON o un insumo está mal (se listan todos los que faltan).
 
 ## Cómo trabaja
@@ -364,7 +368,7 @@ python -m core.montage portada <video.json>
 - `--check` avisa: voz por debajo del 70 %, originales seguidos o sin subtítulo, tomas que pasan de su plano.
   Un plano repetido hace fallar el QA.
 
-Ejemplo completo: `Videos\ReelForge\Motor\anime-dia11\dia11.json`.
+Ejemplo completo: `docs/ejemplos/anime.json`.
 
 ```json
 {
