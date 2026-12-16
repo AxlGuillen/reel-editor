@@ -82,6 +82,7 @@ reel-editor/
 ├── cookies/                    ← cookies.txt de yt-dlp. SENSIBLE: gitignored
 ├── cache/thumbs/               ← miniaturas de la librería de clips (temporal)
 ├── cache/beatmaps/             ← análisis de canciones cacheados por huella (temporal)
+├── docs/motor.md               ← el motor único de montaje narrado (core/montage) y su JSON
 ├── docs/edits.md               ← beatmap, motor, modo edit, anime_edit, montage y el estudio en detalle
 ├── docs/efectos.md             ← el banco de efectos del motor (qué hace cada uno, parámetros, lo medido)
 ├── docs/contratos/             ← montaje.schema.json: el contrato del montaje.json del estudio
@@ -92,6 +93,7 @@ reel-editor/
 │   └── beatmap/ editing/ anime_edit/ montage/ studio/ motion/ pasarela/ storage/ formats/ (motion/pairs.json: la verdad de las 10 parejas)
 │
 ├── core/
+│   ├── montage/                ← motor único de montaje narrado (línea de tiempo, render, mezcla, QA)
 │   ├── ffmpeg_runner.py        ← Único lugar que ejecuta FFmpeg + helpers ffprobe
 │   ├── job_manager.py          ← Estado de los jobs (en memoria, thread-safe)
 │   ├── scheduler.py            ← Turnos por recurso (descargas de Twitch, Whisper, análisis, NVENC)
@@ -123,6 +125,10 @@ Cada feature nueva es un **módulo** dentro de `modules/`. Patrón para agregar 
 4. **`routes.py`** — un Blueprint con `POST /process` (devuelve `202 {job_id}` y corre en un thread), `GET /status/<job_id>` y `GET /download/<job_id>`.
 5. Registrar el blueprint en `app.py`.
 6. **Frontend:** un parcial en `templates/modules/`, un `static/js/<modulo>.js`, y sumar el nav item + include + `<script>` en `index.html`.
+
+### Motor único de montaje (decisión de Axl, 16/12)
+
+Para el **montaje narrado** (guías, «Hoy toca» y lo que venga) ya no aplica la regla de «un módulo por tipo de video»: hay UN motor en `core/montage/` y **un video = un JSON de datos**, no un script ni un módulo nuevo. Lo que un formato necesite entra al motor como herramienta. CLI: `python -m core.montage <video.json> [--check]`; formato en `docs/motor.md`. El patrón de módulos sigue para las demás herramientas; `formats` y `pasarela` siguen funcionando como están.
 
 ### Reglas de oro
 

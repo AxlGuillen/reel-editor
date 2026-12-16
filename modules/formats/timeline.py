@@ -226,10 +226,11 @@ def top_n_order(n: int) -> list[int]:
 
 # --- music --------------------------------------------------------------------------------------
 
-def duck_expr(vol: float, windows: list[tuple[float, float]], ramp: float = 0.4) -> str:
+def duck_expr(vol: float, windows: list[tuple[float, float]], ramp: float = 0.4, factor: float = 0.0) -> str:
     """volume expression of the background music: `vol` everywhere and 0 inside each
     window (a clip with its own audio), with linear ramps of `ramp` s before and after."""
-    factors = [f"(1-clip(min((t-{a - ramp:.3f})/{ramp},({b + ramp:.3f}-t)/{ramp}),0,1))" for a, b in windows]
+    depth = f"{1 - factor:g}*" if factor else ""              # factor: what is left of `vol` inside a window
+    factors = [f"(1-{depth}clip(min((t-{a - ramp:.3f})/{ramp},({b + ramp:.3f}-t)/{ramp}),0,1))" for a, b in windows]
     return f"{vol}" + "".join("*" + f for f in factors)
 
 
