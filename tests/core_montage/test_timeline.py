@@ -2,7 +2,6 @@ import unittest
 
 from core.montage import align
 from core.montage import timeline as T
-from modules.formats.timeline import duck_expr
 
 XF = {"entrada": "smoothup", "salida": "smoothdown", "dur": 0.4}
 
@@ -59,7 +58,6 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual((m.f0, m.f1, m.source, m.src, m.slide), (100, 130, "m.mp4", 1.0, "b"))
         after = tl.pieces[-1]
         self.assertEqual((after.f0, after.src), (130, 9.0))           # gameplay paused during the moment
-        self.assertEqual(tl.duck, [(10.0, 13.0)])
 
     def test_moment_at_a_slide_start_holds_that_slide(self):
         tl = build(moments=[{"path": "m.mp4", "en": "b", "dur": 2.0}], durations={"gp": 100.0, "m.mp4": 10.0})
@@ -72,9 +70,14 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual(T.music_plan([100, 100], 150, 3), [0, 1])
         self.assertEqual(T.music_plan([50], 400, 3, loop=False), [0])
 
-    def test_duck_keeps_a_share_of_the_volume(self):
-        self.assertIn("(1-0.6*clip(", duck_expr(0.03, [(1, 2)], factor=0.4))
-        self.assertIn("(1-clip(", duck_expr(0.03, [(1, 2)]))
+    def test_speed_uses_more_of_the_source(self):
+        tl = build(bottom={"continuo": {"source": "gp", "desde": 2.0, "velocidad": 3.0}})
+        self.assertEqual(tl.pieces[2].src, 2.0 + 5 * 3)
+        self.assertAlmostEqual(tl.used["gp"], 2.0 + 17 * 3)
+
+    def test_every_section_is_optional(self):
+        tl = T.build(fps=10, voices=[], starts=[], full_ids=set(), bottom=None, durations={}, length=4.0)
+        self.assertEqual((tl.total_frames, len(tl.pieces), tl.pieces[0].source), (40, 1, None))
 
 
 class AlignTest(unittest.TestCase):

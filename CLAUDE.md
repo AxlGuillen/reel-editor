@@ -93,7 +93,7 @@ reel-editor/
 │   └── beatmap/ editing/ anime_edit/ montage/ studio/ motion/ pasarela/ storage/ formats/ (motion/pairs.json: la verdad de las 10 parejas)
 │
 ├── core/
-│   ├── montage/                ← motor único de montaje narrado (línea de tiempo, render, mezcla, QA)
+│   ├── montage/                ← motor único de montaje: clips en capas y sonidos desde un JSON (plantillas, pistas, render con caché, QA)
 │   ├── ffmpeg_runner.py        ← Único lugar que ejecuta FFmpeg + helpers ffprobe
 │   ├── job_manager.py          ← Estado de los jobs (en memoria, thread-safe)
 │   ├── scheduler.py            ← Turnos por recurso (descargas de Twitch, Whisper, análisis, NVENC)
@@ -128,7 +128,7 @@ Cada feature nueva es un **módulo** dentro de `modules/`. Patrón para agregar 
 
 ### Motor único de montaje (decisión de Axl, 16/12)
 
-Para el **montaje narrado** (guías, «Hoy toca» y lo que venga) ya no aplica la regla de «un módulo por tipo de video»: hay UN motor en `core/montage/` y **un video = un JSON de datos**, no un script ni un módulo nuevo. Lo que un formato necesite entra al motor como herramienta. CLI: `python -m core.montage <video.json> [--check]`; formato en `docs/motor.md`. El patrón de módulos sigue para las demás herramientas; `formats` y `pasarela` siguen funcionando como están.
+Para el **montaje narrado** (guías, «Hoy toca» y lo que venga) ya no aplica la regla de «un módulo por tipo de video»: hay UN motor en `core/montage/` y **un video = un JSON de datos**, no un script ni un módulo nuevo. Lo que un formato necesite entra al motor como herramienta. Por dentro es un editor declarativo de **clips en capas y sonidos** (`model.py`): las plantillas (banda, `"tipo": "anime"`) y la sección `pistas` se traducen a eso y comparten render, audio, caché por pieza y QA. Una opción nueva se agrega **una vez** en `tracks.py` + `picture.py`/`sound.py` y sirve en todos los formatos; una plantilla solo decide clips y tiempos, nunca llama a FFmpeg. Todo valor por defecto se puede cambiar desde el JSON, y un valor raro es aviso, no error. CLI: `python -m core.montage <video.json> [--check]`; formato en `docs/motor.md`. El patrón de módulos sigue para las demás herramientas; `formats` y `pasarela` siguen funcionando como están.
 
 ### Reglas de oro
 

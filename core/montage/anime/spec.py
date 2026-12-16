@@ -2,22 +2,20 @@
 subtitles and voice lengths."""
 from __future__ import annotations
 
-import json
 import os
 import re
 
-import config
-from core import ffmpeg_runner
-from core.montage import spec as base
+from core.montage import tracks
+from core.montage.anime import layout
 from core.montage.anime import timeline as A
+from core.montage.base import Base, describe_tracks, need, read
 from core.montage.timeline import SpecError
-from modules.formats.timeline import slug
 
-KEYS = {"tipo", "nombre", "salida", "preview", "trabajo", "qa", "lufs", "fuentes", "voz", "bloques",
-        "encuadres", "base", "partir", "texto", "musica", "cierre", "portada"}
+KEYS = {"fuentes", "voz", "bloques", "encuadres", "base", "partir", "texto", "originales", "cierre", "portada"}
 SOURCE_KEYS = {"archivo", "recorte", "planos", "ass", "subtitulos", "pista"}
 MUSIC = {"volumen": 0.05, "lufs": -14.0, "rampa": 0.4, "fade_out": 2.0, "cubrir": True}
 CLOSING = {"voz_en": 0.35, "volumen": 0.05}
+ENCODE = {"calidad": 19, "preset": "p5", "extra": [], "color": "bt709"}
 
 
 def ass_events(path: str) -> list[tuple[float, float, str]]:
@@ -40,34 +38,23 @@ def ass_events(path: str) -> list[tuple[float, float, str]]:
 def load_scenes(cfg, path: str) -> list[dict]:
     """A scene list [{id,start,end}]; with {"archivo", "base"} the file mixes several sources
     and this one is the window [base, base+10000) (times come back relative to it)."""
-    data = base._read(path, "la lista de planos")
+    data = read(path, "la lista de planos")
     offset = float(cfg.get("base", 0)) if isinstance(cfg, dict) else 0.0
     if isinstance(cfg, dict) and "base" in cfg:
         data = [p for p in data if offset <= p["start"] < offset + 10000]
     return [{"id": p["id"], "start": p["start"] - offset, "end": p["end"] - offset} for p in data]
 
 
-class AnimeVideo:
-    """Everything resolved; `cut` + `segments` are the timeline."""
+class AnimeVideo(Base):
+    """Everything resolved; `cut` + `segments` are the timeline and `project` the clips and sounds."""
     kind = "anime"
-    fps = A.FPS
-    preview_fps = A.FPS_TEXT
 
     def __init__(self, path: str, data: dict | None = None):
-        self.json_path = os.path.abspath(path)
-        self.base = os.path.dirname(self.json_path)
-        d = data if data is not None else base._read(self.json_path, "el JSON del video")
-        unknown = set(d) - KEYS
-        if unknown:
-            raise SpecError(f"Claves desconocidas: {', '.join(sorted(unknown))}.")
-        self.data = d
-        self.name = d.get("nombre") or os.path.splitext(os.path.basename(path))[0]
-        self.lufs = float(d.get("lufs", -16))
-        self.out = self.path(base._need(d, "salida", "el JSON"))
-        self.work = self.path(d["trabajo"]) if d.get("trabajo") else os.path.join(
-            config.BASE_DIR, "cache", "montage", slug(self.name))
-        self.preview = self.path(d["preview"]) if d.get("preview") else os.path.join(self.work, "vista-previa.mp4")
-        self.qa = d.get("qa") or {}
+        super().__init__(path, data, KEYS, -16.0, A.FPS_TEXT)
+        d = self.data
+        if self.fps != A.FPS_TEXT or self.canvas != (layout.W, layout.H):
+            self.warnings.append(f"la plantilla anime siempre va a {layout.W}x{layout.H} y {A.FPS_TEXT}; se ignora lo otro")
+            self.fps, self.rate, self.canvas = A.FPS_TEXT, A.FPS, (layout.W, layout.H)
 
         missing: list[str] = []
 
@@ -78,10 +65,10 @@ class AnimeVideo:
             return full
 
         self.sources: dict[str, dict] = {}
-        for key, s in base._need(d, "fuentes", "el JSON").items():
+        for key, s in need(d, "fuentes", "el JSON").items():
             if set(s) - SOURCE_KEYS:
-                raise SpecError(f"fuentes.{key}: claves desconocidas {', '.join(set(s) - SOURCE_KEYS)}.")
-            src = {"path": file(base._need(s, "archivo", f"fuentes.{key}"), f"la fuente '{key}'"),
+                self.warnings.append(f"fuentes.{key}: claves que no hacen nada: {', '.join(set(s) - SOURCE_KEYS)}")
+            src = {"path": file(need(s, "archivo", f"fuentes.{key}"), f"la fuente '{key}'"),
                    "recorte": s.get("recorte"), "pista": s.get("pista", "0:a:0"), "planos_cfg": s.get("planos"),
                    "planos_path": None, "ass": None, "subtitulos": s.get("subtitulos") or []}
             if s.get("planos"):
@@ -90,12 +77,14 @@ class AnimeVideo:
             if s.get("ass"):
                 src["ass"] = file(s["ass"], f"la traducción .ass de '{key}'")
             self.sources[key] = src
-        self.blocks = base._need(d, "bloques", "el JSON")
+        self.blocks = need(d, "bloques", "el JSON")
 
-        voice = base._need(d, "voz", "el JSON")
-        folder = self.path(base._need(voice, "carpeta", "voz"))
+        voice = need(d, "voz", "el JSON")
+        folder = self.path(need(voice, "carpeta", "voz"))
         self.voice_lead = float(voice.get("lead", 0.15))
         self.voice_pad = float(voice.get("colchon", 0.30))
+        self.voice_options = {k: v for k, v in voice.items() if k in tracks.SOUND}
+        self.original_options = d.get("originales") or {}
         self.voice_files = {}
         for b in self.blocks:
             if "voz" in b:
@@ -107,18 +96,23 @@ class AnimeVideo:
         self.music = None
         if m:
             self.music = {**MUSIC, **m}
-            self.music["archivo"] = file(base._need(m, "archivo", "musica"), "la música")
+            self.music["archivo"] = file(need(m, "archivo", "musica"), "la música")
         c = d.get("cierre")
         self.closing = None
         if c:
             self.closing = {**CLOSING, **c}
-            self.closing["lamina"] = file(base._need(c, "lamina", "cierre"), "la lámina del cierre")
+            self.closing["lamina"] = file(need(c, "lamina", "cierre"), "la lámina del cierre")
             if c.get("voz"):
                 self.closing["voz"] = file(c["voz"], "la voz del cierre")
+        extra = None
+        try:
+            extra = tracks.Tracks(d.get("pistas") or [], self)
+        except SpecError as exc:
+            missing.append(str(exc))
         if missing:
             raise SpecError("\n  ".join(missing))
 
-        self.words = base._read(words, "palabras.json")
+        self.words = read(words, "palabras.json")
         lost = sorted(set(self.voice_files) - set(self.words))
         if lost:
             raise SpecError(f"palabras.json no tiene: {', '.join(lost)}.")
@@ -140,7 +134,7 @@ class AnimeVideo:
                     if src == key and at + shot.frames / A.FPS > length + 0.05:
                         raise SpecError(f"La toma {key} {A.clock(at)} se pasa del final ({A.clock(length)}).")
 
-        text = d.get("texto") or {}
+        text = self.text = d.get("texto") or {}
         subs = {}
         for key, s in self.sources.items():
             own = [(A.ref(a, keys, key)[1], A.ref(z, keys, key)[1], t) for a, z, t in s["subtitulos"]]
@@ -151,7 +145,7 @@ class AnimeVideo:
 
         warnings, repeated = A.scene_report(self.cut, self.scenes)
         self.repeated = repeated
-        self.warnings = A.rule_warnings(self.blocks, self.cut) + warnings
+        self.warnings += A.rule_warnings(self.blocks, self.cut) + warnings
         silent = [A.clock(a) for a, z in self.cut.origs
                   if not any(x < z and y > a for x, y, _ in self.orig_events)]
         if silent:
@@ -161,15 +155,16 @@ class AnimeVideo:
         if self.closing:
             self.closing_frames = round(self.duration(self.closing["lamina"]) * A.FPS)
 
-    def path(self, p: str) -> str:
-        p = os.path.expanduser(os.path.expandvars(p))
-        return os.path.normpath(p if os.path.isabs(p) else os.path.join(self.base, p))
-
-    def duration(self, path: str) -> float:
-        d = ffmpeg_runner.probe_duration(path)
-        if d is None:
-            raise SpecError(f"No pude leer la duración de {path}.")
-        return d
+        self.marks = {name: (at, at + dur[name]) for name, at in self.cut.voices}
+        self.marks.update({f"original-{k + 1}": span for k, span in enumerate(self.cut.origs)})
+        if self.closing:
+            self.marks["cierre"] = (self.cut.total, self.total)
+        p = self.new_project(self.total_frames, ENCODE, {"fps": A.FPS_TEXT})
+        layout.add_picture(p, self)
+        layout.add_sound(p, self)
+        if self.closing:
+            p.frozen_ok.append(self.marks["cierre"])
+        self.project = self.finish(p, extra, [])
 
     @property
     def total_frames(self) -> int:
@@ -183,6 +178,6 @@ class AnimeVideo:
         out = [A.describe(self.cut, self.segments)]
         if self.closing:
             out.append(f"  + cierre {self.closing_frames / A.FPS:.2f} s → total {A.clock(self.total)}")
-        out += [f"ojo: {w}" for w in self.warnings]
+        out += [x for x in describe_tracks(self.project) if not x.startswith("  audio")]
         out.append("planos repetidos: " + ("; ".join(self.repeated) or "ninguno"))
         return "\n".join(out)

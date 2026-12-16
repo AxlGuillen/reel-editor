@@ -1,10 +1,17 @@
 # Motor de montaje (`core/montage/`)
 
-Un video = un archivo JSON de datos, no un script. Lienzo 1080×1920: banda de láminas arriba (680) y video
-abajo (1240), o una lámina a pantalla completa (`completa: true` en el `manifest.json` del deck).
+Un video = un archivo JSON de datos, no un script. Por dentro es un editor declarativo: un **lienzo**, **clips** en
+capas (video, imagen, texto) y **sonidos**. Hay tres formas de escribir el JSON y las tres llegan a lo mismo:
+
+- **Plantilla de banda** (sin `tipo`): láminas + video de abajo + voz + momentos + música. Guías y «Hoy toca».
+- **Plantilla anime** (`"tipo": "anime"`): los «Día N. Recordando lo cruel que es el anime».
+- **Solo `pistas`**: montaje libre. `pistas` también se puede sumar a cualquiera de las dos plantillas.
+
+Todo valor por defecto se puede decir en el JSON. Un valor raro es un **aviso** (se imprime y se usa el de por
+defecto); es error solo si no se puede montar (falta un archivo, un ancla que no existe, un filtro que FFmpeg rechaza).
 
 ```
-python -m core.montage <video.json> --check     # valida y escribe la línea de tiempo
+python -m core.montage <video.json> --check     # valida y escribe la línea de tiempo y los avisos
 python -m core.montage <video.json>             # render + vista previa + QA
 python -m core.montage <video.json> --qa        # solo revisa la salida
 python -m core.montage <video.json> --sobrescribir
@@ -15,42 +22,173 @@ Salida: 0 bien · 1 falló el QA o FFmpeg · 2 el JSON o un insumo está mal (se
 
 ## Cómo trabaja
 
-- `timeline.py` (puro) decide qué se ve en cada cuadro; todo se corta en cuadros enteros.
-- `render.py` hace el video **por piezas** (NVENC, o libx264 si no hay), las une con `-c copy`, mezcla el audio
-  en **una pasada aparte** y junta con `-c:v copy`. Audio y video nunca comparten `filter_complex`: en videos
-  largos eso corta la voz.
-- `qa.py`: duración de video y audio, número de cuadros, `freezedetect` en la zona de abajo (lo congelado solo
-  se acepta en las pantallas completas), RMS cada 5 s y vista previa de menos de 30 MB. Informe en
+| Archivo | Qué hace |
+|---|---|
+| `spec.py` + `timeline.py` | plantilla de banda → clips y sonidos |
+| `anime/` | plantilla anime → clips y sonidos |
+| `tracks.py` | la sección `pistas` → clips y sonidos, y el significado de cada opción (las plantillas usan los mismos lectores) |
+| `model.py` | `Project`, `Clip`, `Sound`: lo único que conoce el render. Puro |
+| `values.py` | números fijos o con fotogramas clave |
+| `text.py` | dibuja un texto en PNG; desde ahí es una imagen más |
+| `picture.py` | video por piezas, con caché |
+| `sound.py` | audio en una pasada aparte |
+| `render.py`, `qa.py` | unión con `-c:v copy`, vista previa y revisión |
+
+- Todo se corta en cuadros enteros. El video se parte donde **empieza o termina un clip de video**; imágenes y textos
+  entran y salen dentro de la pieza. Lo que queda tapado del todo no se procesa.
+- **Caché:** cada pieza se llama por el contenido de su comando y de sus archivos (ruta, tamaño, fecha). Al volver a
+  montar solo se renderiza lo que cambió; lo que ya no se usa se borra de `<trabajo>/piezas`. También se guardan la
+  imagen de la vista previa, la música normalizada y las mediciones. Cambiar un volumen no toca el video.
+- **Color:** las fuentes pasan sin convertir y todas las piezas llevan la misma etiqueta. (Hasta la fase 2, FFmpeg
+  convertía a bt601 las fuentes bt709 que iban junto a una lámina sin etiqueta.)
+- Una pieza con transición de lienzo sale del último cuadro de la anterior: si esa cambia, también se rehace.
+- Audio y video nunca comparten `filter_complex`: en videos largos eso corta la voz.
+- `qa.py`: duración, número de cuadros, `freezedetect`, RMS cada 5 s y tamaño de la vista previa. Informe en
   `<trabajo>/qa.json`.
 
-## El JSON
+## Valores que cambian con el tiempo
 
-Las rutas relativas son relativas a la carpeta del JSON. Los segundos son **de la voz** (los de
-`voz-tiempos.json`); si hay momentos, el motor los corre solo.
+Donde diga **animable** va un número fijo o fotogramas clave `[[segundo, valor], ...]`, en segundos **desde que empieza
+el clip** (en `musica.volumen`, segundos del video). Entre ellos es lineal; un tercer dato cambia cómo se llega a ese
+fotograma: `"suave"` o `"fijo"` (salta).
+
+```json
+"zoom": [[0, 1], [3, 1], [3.6, 1.7, "suave"], [5.5, 1.7], [6, 1, "suave"]]
+```
+
+Un **volumen** es un factor (`0.5`) o decibeles (`"-6dB"`).
+
+## Claves generales
+
+| Clave | Por defecto | Qué es |
+|---|---|---|
+| `salida` | (obligatoria) | mp4 final; no se sobrescribe sin `--sobrescribir` |
+| `nombre`, `trabajo`, `preview` | nombre del JSON, `cache/montage/<nombre>/`, `<trabajo>/vista-previa.mp4` | |
+| `fps` | 60 | número o fracción (`"30000/1001"`) |
+| `lufs` | -20 (anime -16) | volumen final |
+| `lienzo` | `{"ancho": 1080, "alto": 1920, "fondo": "black"}` | |
+| `master` | `{"tp": -1.5, "lra": 11, "bitrate": "192k"}` | pasada final de loudnorm; además `lufs` (`null`: sin pasada) y `filtro` |
+| `video` | `{"calidad": 18, "preset": "p4", "extra": ["-rc","vbr","-b:v","0"]}` | encode; anime: 19, `p5`, sin extra. `codec`: lista con los flags completos, manda sobre lo demás. `color`: etiqueta de color del archivo (`"bt709"` en anime; sin ella en lo demás) |
+| `vista_previa` | `{"ancho": 540, "fps": 30, "mb": 30, "crf": 27}` | `mb` es el tope |
+| `transiciones` | `[]` | de **todo el lienzo**: `{"en", "offset", "tipo", "dur"}`; entra sobre el último cuadro de lo anterior |
+| `ducking` | `{"con": ["momentos"], "factor": 0.4, "rampa": 0.4}` | regla (o lista) de la pista `musica`; ver Audio |
+| `qa` | `congelado_min` 2 (anime 3), `rms_min` -35, `margen` 0.75, `tolerancia` 0.1, `congelado_ruido` -60 | además `congelados_ok` `[[a,b]]`, `zona` `[w,h,x,y]` (donde se busca lo congelado) y, en anime, `repetidos_ok` |
+
+## `pistas`
+
+Una lista. Cada pista es `{"id", "tipo", "clips": [...], ...}` y **cualquier opción puesta en la pista vale para todos
+sus clips**; el clip la puede cambiar. Una pista de un solo clip se escribe sin `clips`. El `tipo` (`video`, `imagen`,
+`texto`, `audio`) sale solo de la extensión o de `texto`. La primera queda debajo (capas 10, 11, 12…).
+
+**Cuándo** (todos los clips):
 
 | Clave | Qué es |
 |---|---|
-| `salida` | mp4 final (no se sobrescribe sin `--sobrescribir`) |
-| `nombre`, `preview`, `trabajo` | opcionales; por defecto `cache/montage/<nombre>/` |
-| `fps` (60), `lufs` (-20) | cuadros por segundo y volumen final |
-| `cola` (0) | segundos de más al final; el total es la voz + momentos + cola |
-| `laminas.carpeta` | los mp4 del deck con su `manifest.json` |
+| `en` | segundo de la **voz** (los momentos lo corren solos), o el id de una lámina, de otro clip, `momento-1`…; en anime, además `a01` (voz), `original-1`, `cierre` |
+| `final` | segundo absoluto del video |
+| `tras` / `con` | al terminar / junto con otro clip o lámina (`con` también copia su final) |
+| (nada) | después del clip anterior de la pista; el primero, en 0 |
+| `offset` | segundos que se suman a lo anterior |
+| `dur` / `fin` | cuánto dura / hasta dónde (mismas anclas, o `{"final": s}`). Sin ellos: video y audio, lo que queda de su archivo; imagen y texto, hasta el final |
+
+**Qué parte del archivo** (video y audio): `desde` (0), `hasta`, `velocidad` (1; 3 = triple, 0.5 = cámara lenta).
+
+**Cómo se ve** (video, imagen y texto):
+
+| Clave | Por defecto | Qué es |
+|---|---|---|
+| `tamano` | el lienzo; en imágenes, su tamaño | `[ancho, alto]`; un `null` se calcula por proporción |
+| `posicion` | centrado | `[x, y]` **animable**, o `izquierda`/`centro`/`derecha`, `arriba`/`centro`/`abajo` |
+| `ancla` | `[0, 0]`; textos `[0.5, 0.5]` | qué punto de la caja cae en `posicion` |
+| `ajuste` | `cubrir` | `cubrir`, `contener` o `estirar` |
+| `recorte` | — | `[w, h, x, y]` de la fuente |
+| `foco` | `[0.5, 0.5]` | **animable**: qué parte queda al cubrir y hacia dónde va el zoom (0 a 1) |
+| `zoom` | 1 | **animable**: se acerca dentro de su caja (por debajo de 1 no hace nada) |
+| `escala` | 1 | **animable**: tamaño del clip entero, desde su centro |
+| `opacidad` | 1 | **animable** |
+| `radio`, `borde` | — | esquinas en px; `{"ancho": 4, "color": "white"}` (hacia adentro) |
+| `congelar` | — | `true` (todo el clip quieto en `desde`) o el segundo del clip en que se detiene |
+| `entrada`, `salida` | — | `"fade"`, cualquier nombre de [xfade](https://ffmpeg.org/ffmpeg-filters.html#xfade) o `{"tipo", "dur": 0.4}` |
+| `capa` | 10 + lugar de la pista | número; en la plantilla de banda: 0 abajo, 1 crédito, 2 láminas, 3 momento completo |
+| `filtro` | — | cadena libre de FFmpeg, después del ajuste |
+| `geometria` | — | cadena libre que **reemplaza** recorte y ajuste; tiene que entregar el `tamano` |
+| `alfa` | `false` | el video trae transparencia (ProRes 4444, WebM) |
+
+**Texto:** `texto` (con `\n`), o en la pista `"subtitulos": [[desde, hasta, "texto"], ...]` (con `"tiempo": "final"`, en
+segundos del video y no de la voz).
+
+| Clave | Por defecto |
+|---|---|
+| `letra` / `tam` / `color` | `Poppins-ExtraBold.ttf` (ruta, `assets/fonts` o Windows) / 60 / `white` |
+| `ancho_max` / `alinear` / `interlinea` / `mayusculas` | 980 px (parte en renglones parejos) / `centro` / 1.15 / `false` |
+| `separacion` | —; px entre la tinta de los renglones, en vez de `interlinea` |
+| `contorno` | —; `{"ancho": 6, "color": "black"}` |
+| `sombra` | —; `true` o `{"color": "black", "opacidad": 0.6, "difuso": 12, "dilatar": 9, "fuerza": 1.6, "dx": 0, "dy": 0}` |
+| `caja` | —; `{"color": "#000000b0", "margen": [24, 14], "radio": 0, "ancho", "alto"}` |
+| `mezcla` | `normal`; `diferencia` invierte lo que tiene debajo (fija: sin fotogramas clave ni transiciones) |
+
+**Audio.** Un clip de video es mudo hasta que lleva `"audio": true` o `"audio": {…}`; un clip de audio lleva las mismas
+opciones directo:
+
+| Clave | Por defecto | Qué es |
+|---|---|---|
+| `volumen` | 1 | **animable** |
+| `nivelar` | no | `true` (al `lufs` del video), un número de LUFS, o `{"lufs", "modo": "ganancia"/"loudnorm", "max": 30, "tp": -1.5, "lra": 11}`. `ganancia` mide el tramo y aplica un solo ajuste; `loudnorm` normaliza el archivo entero |
+| `fade_in`, `fade_out`, `curva` | 0, 0, `tri` | segundos; curva de [afade](https://ffmpeg.org/ffmpeg-filters.html#afade-1) |
+| `pista` | `0:a:0` | qué pista de audio del archivo |
+| `filtro` | — | cadena libre, antes del volumen |
+| `ducking` | — | regla o lista: `{"con": ["voz"], "factor": 0.4` o `"db": -8, "rampa": 0.4` o `[baja, sube], "umbral": -40, "rangos": [[a, b]]}` |
+
+`con` son los `id` de las pistas que la agachan; las de las plantillas se llaman `voz`, `momentos`, `abajo`, `musica` y
+`originales`. Sin `umbral` agacha mientras dura el clip; con él, solo mientras suena por encima de esos dB.
+`"rol"` en la pista pone un punto de partida: `voz` (nivelada), `momento` (nivelado, fundidos 0.08/0.12) o `musica`
+(loudnorm a -14, volumen 0.05, fundidos 1/1.5).
+
+### Ejemplo: algo encima de una guía
+
+```json
+"pistas": [
+  {"archivo": "gracias.png", "con": "sy-runas", "tamano": [300, null], "posicion": ["derecha", 760], "entrada": "fade"},
+  {"texto": "OJO CON ESTO", "en": "sy-botas", "offset": 2, "dur": 1.5, "posicion": ["centro", 1500], "contorno": true}
+]
+```
+
+## Plantilla de banda
+
+Las rutas relativas son relativas a la carpeta del JSON. Los segundos son **de la voz** (los de `voz-tiempos.json`); si
+hay momentos, el motor los corre solo. Todas las secciones son opcionales (sin `voz` hace falta `duracion`).
+
+| Clave | Qué es y qué más acepta |
+|---|---|
+| `cola` (0), `duracion` | segundos de más al final (voz + momentos + cola), o la duración exacta |
+| `banda` | `{"alto": 680, "lado": "arriba"}` (o `abajo`) |
+| `laminas.carpeta`, `.manifest` | los mp4 del deck con su `manifest.json`; `completa: true` llena el lienzo |
 | `laminas.tiempos` | ruta de `voz-tiempos.json` o lista `[["id", segundo], ...]` |
-| `laminas.reposo`, `laminas.cortes` | lámina de reposo; `{"id": {"hasta": s, "luego": "id"}}` |
-| `voz` | archivo, o lista de archivos / `{"archivo", "inicio"}` |
+| `laminas.reposo`, `.cortes` | lámina de reposo; `{"id": {"hasta": s, "luego": "id"}}`. Acepta las opciones de «Cómo se ve» (solo en las de banda) |
+| `voz` | archivo, o lista de archivos / `{"archivo", "inicio"}` + opciones de audio (por defecto `nivelar: true`) |
 | `abajo` | continuo `{"archivo", "desde"}` o `{"fuentes": {...}, "tramos": [...]}` |
-| por fuente | `recorte` `[w,h,x,y]`, `filtro` (cadena FFmpeg, manda sobre lo demás), `credito` |
 | `abajo.tramos[]` | `{"fuente", "en": id o segundo, "offset", "desde"}`; cada uno dura hasta el siguiente |
-| `momentos[]` | `{"archivo", "en", "offset", "desde", "dur", "video": "abajo"/"completa"/"ninguno"}`: la voz se pausa y suena el clip |
-| `musica` | `{"pistas": [ruta o {"archivo","desde"}], "volumen" 0.02, "lufs" -14, "cruce" 3, "bucle", "fade_in", "fade_out"}` |
-| `ducking` | `{"rangos": [[a,b]], "factor" 0.4, "rampa" 0.4}`; los momentos agachan la música solos |
-| `transicion` | `{"entrada": "smoothup", "salida": "smoothdown", "dur": 0.4}` (nombres de xfade) o `null` |
-| `qa` | `{"congelados_ok": [[a,b]], "congelado_min": 2, "rms_min": -35}` |
+| en la fuente y en el tramo | `credito`, `audio`, `velocidad` y «Cómo se ve». Aquí `filtro` **reemplaza** recorte y ajuste |
+| `credito` | estilo de la etiqueta: `x` 24, `desde_abajo` 70, `letra` `arialbd.ttf`, `tam` 28, `caja`…, o `posicion` |
+| `momentos[]` | `{"archivo", "en", "offset", "desde", "dur", "video": "abajo"/"completa"/"ninguno"}` + `credito`, «Cómo se ve» y `audio` (por defecto nivelado, fundidos 0.08/0.12; `false` lo calla): la voz se pausa y suena el clip |
+| `musica` | `{"pistas": [ruta o {"archivo","desde"}], "volumen" 0.02, "lufs" -14, "cruce" 3, "bucle" true, "fade_in" 1, "fade_out" 1.5}` + opciones de audio |
+| `transicion` | `{"entrada": "smoothup", "salida": "smoothdown", "dur": 0.4}` al entrar y salir de pantalla completa, o `null` |
 
-El video continuo **se detiene** mientras hay pantalla completa y sigue donde se quedó. Los tramos van
-anclados al tiempo y corren aunque algo los tape. Un tramo que pide más de lo que dura su clip es un error.
+El video continuo **se detiene** mientras hay pantalla completa y sigue donde se quedó. Los tramos van anclados al
+tiempo y corren aunque algo los tape. Un tramo que pide más de lo que dura su clip es un error (en `pistas` es un aviso
+y se queda en el último cuadro).
 
-## Ejemplo: guía de campeón
+### Ejemplo: sobrescribir lo de siempre
+
+```json
+"voz": {"archivo": "voz.wav", "volumen": "-1dB"},
+"abajo": {"archivo": "partida.mp4", "audio": {"volumen": "-30dB"}, "zoom": [[0, 1], [4, 1.2]]},
+"musica": {"pistas": ["a.mp3"], "volumen": [[0, 0.06], [5, 0.02]]},
+"ducking": [{"con": "voz", "umbral": -40, "db": -6, "rampa": [0.2, 0.8]}],
+"credito": {"tam": 34, "x": 40}
+```
+
+### Ejemplo: guía de campeón
 
 ```json
 {
@@ -63,7 +201,7 @@ anclados al tiempo y corren aunque algo los tape. Un tramo que pide más de lo q
 }
 ```
 
-## Ejemplo: «Hoy toca»
+### Ejemplo: «Hoy toca»
 
 ```json
 {
@@ -83,11 +221,47 @@ anclados al tiempo y corren aunque algo los tape. Un tramo que pide más de lo q
 }
 ```
 
+## Cómo se expresaría el diario (todavía no se recrea aquí)
+
+El diario es banda + bloques de voz y momentos + un recopilatorio con la cámara en recuadro. Con el modelo:
+
+```json
+{
+  "fps": 60, "lufs": -14, "cola": 0.5, "voz": ["p1.wav", "p2.wav"],
+  "laminas": {"carpeta": ".../video-out/laminas-arriba", "tiempos": [["d20-portada", 0], ["d20-elo", 14.2]]},
+  "abajo": {"fuentes": {"saiz": {"archivo": "saiz.mp4", "audio": {"volumen": 0.07}},
+                        "yag": {"archivo": "yag.mp4", "audio": {"volumen": 0.07}}},
+            "tramos": [{"fuente": "saiz", "en": 0}, {"fuente": "yag", "en": 12.22, "desde": 3}]},
+  "momentos": [{"archivo": "alpax.mp4", "en": 34.8, "desde": 2, "dur": 11}],
+  "pistas": [
+    {"id": "camaras", "tamano": [430, null], "posicion": [24, 790], "borde": {"ancho": 4, "color": "#ff4655"}, "clips": [
+      {"archivo": "saiz.mp4", "en": 0, "fin": 12.22, "recorte": [480, 310, 50, 100]},
+      {"archivo": "yag.mp4", "en": 12.22, "desde": 3, "fin": {"final": 34.8}, "recorte": [450, 334, 0, 76]},
+      {"archivo": "alpax.mp4", "con": "momento-1", "desde": 2, "recorte": [500, 330, 0, 0],
+       "escala": [[4, 1], [4.2, 2, "suave"], [5.8, 2], [6, 1, "suave"]]}]},
+    {"tipo": "texto", "tam": 64, "contorno": true, "posicion": ["centro", 1700], "tiempo": "final",
+     "subtitulos": [[35.1, 37.4, "no me lo puedo creer"]]}
+  ],
+  "musica": {"pistas": ["NIGHTFALL.mp3"], "volumen": 0.05},
+  "ducking": {"con": ["momentos"], "factor": 0}
+}
+```
+
+Faltan las comodidades que hoy da `modules/formats`: que la cámara y el crédito vayan pegados a la fuente sin repetirla,
+buscar solo el pico del clip y los zooms de la reacción, censurar groserías en los subtítulos, las tarjetas HTML, los
+colores de marca y el manifest. Un Top N es lo mismo con los clips encadenados en una pista (cada uno entra después del
+anterior).
+
 ## Plantilla anime narrado (`"tipo": "anime"`)
 
 Los «Día N. Recordando lo cruel que es el anime». Mismo CLI, mismo QA y vista previa; sin `tipo` el JSON es el
 montaje de banda y gameplay de arriba. La elección de toma la hace la persona (o Claude); **todos los tiempos salen
 de la duración de la voz**. Lienzo 1080×1920 a 24000/1001 (una fuente a 60 fps se convierte sola).
+
+Usa el mismo render que todo lo demás. Lo propio del formato es **cómo se llega a los clips**: cortar cada toma en los
+cambios de plano, alternar encuadres y agrupar las palabras. Cada segmento es un solo clip de video cuyo encuadre es su
+`geometria` (fondo desenfocado y cuadro salen de UNA decodificación: con dos clips la fuente AV1 se leería dos veces), y
+el texto son clips con `mezcla: "diferencia"`, que también sirven en cualquier otro video.
 
 ```
 python -m core.montage planos <episodio.mkv> <planos.json>           # cambios de plano de una fuente
@@ -101,13 +275,14 @@ python -m core.montage portada <video.json>
 | Clave | Qué es |
 |---|---|
 | `fuentes.<k>` | `archivo`; `planos` (ruta, o `{"archivo","base"}` para listas con tiempo global = base + segundo); `recorte` `[w,h,x,y]` (quita subtítulos quemados); `pista` de audio (`0:a:0`); `subtitulos` `[[desde, hasta, texto]]` o `ass` (traducción .ass), en tiempo de la fuente |
-| `voz` | `carpeta` con los `<bloque>.mp3`; `palabras` (`carpeta/palabras.json`); `lead` 0.15; `colchon` 0.30 |
+| `voz` | `carpeta` con los `<bloque>.mp3`; `palabras` (`carpeta/palabras.json`); `lead` 0.15; `colchon` 0.30; opciones de audio |
+| `originales` | opciones de audio de los audios originales (por defecto fundidos de 0.04) |
 | `bloques[]` con voz | `{"voz": "a01", "tomas": [["e53 17:10", 3.8], ["e53 17:16"]]}`: el número es el segundo **de la voz** donde corta; la última toma llena el resto. `colchon`, y `desemboca` (los últimos N s muestran lo que viene justo antes del siguiente original) |
 | `bloques[]` original | `{"original": ["e51 5:12.2", "5:17.3"]}`; `imagen` `[[toma, segundos], [toma]]` cambia la imagen sin cortar el audio |
 | por toma o bloque | `{"toma", "hasta", "encuadre": "A"/"B"/"C", "foco": 0–1, "bn": true}` |
 | `encuadres[]`, `base`, `partir` | encuadre por rango de la fuente; proporción de B (1.0 = 1080×1080; 0.8 = 4:5); segmento que se parte en B/C (5.5 s) |
-| `texto` | `arreglos` (palabra mal oída → correcta, `·` une dos) y `frases_arreglo` |
-| `musica` | `archivo`, `volumen` 0.05, `lufs` -14, `rampa` 0.4, `fade_out` 2, `cubrir` true |
+| `texto` | `arreglos` (palabra mal oída → correcta, `·` une dos) y `frases_arreglo`; `narracion` y `originales`: estilo de cada texto (`letra`, `tam`, `posicion`, `sombra`…) |
+| `musica` | `archivo`, `volumen` 0.05, `lufs` -14, `rampa` 0.4, `fade_out` 2, `cubrir` true; opciones de audio |
 | `cierre` | `lamina` (mp4 de la tira), `voz` (cta.mp3), `voz_en` 0.35, `volumen` 0.05. Sin él sale solo el cuerpo |
 | `portada` | `carpeta`, `dia`, `nombre`, `variantes[]` `{"id","toma","foco","oscuro" 0.8,"y" 1290,"ratio" 0.75}` |
 | `qa` | además: `repetidos_ok`; `congelado_min` vale 3 s (el anime sostiene dibujos ~2.6 s) |

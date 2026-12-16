@@ -6,11 +6,9 @@ import subprocess
 import tempfile
 import unittest
 
-import numpy as np
-
 import config
 from core.montage import __main__ as cli
-from core.montage.anime import render, spec
+from core.montage.anime import layout, spec
 
 ASS = """[Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -22,21 +20,12 @@ def ff(*args):
     subprocess.run([config.FFMPEG_PATH, "-v", "error", "-y", *args], check=True)
 
 
-class PureRenderTest(unittest.TestCase):
-    def test_difference_and_black_and_white(self):
-        frame = np.zeros((4, 4, 3), np.uint8)
-        frame[..., 0] = 200
-        rows = (slice(1, 3), np.ones((2, 4, 1), np.float32), np.zeros((2, 4, 1), np.float32))
-        out = render.compose(frame, rows, False)
-        self.assertEqual(list(out[1, 0]), [55, 255, 255])      # |255 - px|
-        self.assertEqual(list(out[0, 0]), [200, 0, 0])
-        self.assertEqual(len(set(render.compose(frame, None, True)[0, 0])), 1)
-
+class FramingTest(unittest.TestCase):
     def test_filters(self):
-        vf = render.video_filter("B", 0.5, (1920, 1080), [1920, 860, 0, 0], 1.0)
-        self.assertIn("fps=24000/1001,crop=1920:860:0:0", vf)
+        vf = layout.video_filter("B", 0.5, (1920, 1080), [1920, 860, 0, 0], 1.0)
+        self.assertTrue(vf.startswith("crop=1920:860:0:0,split"))
         self.assertIn("crop=860:860:530:0,scale=1080:1080", vf)
-        self.assertIn("crop=608:1080:656:0", render.video_filter("A", 0.5, (1920, 1080), None, 1.0))
+        self.assertIn("crop=608:1080:656:0", layout.video_filter("A", 0.5, (1920, 1080), None, 1.0))
 
 
 @unittest.skipUnless(shutil.which(config.FFMPEG_PATH) or os.path.isfile(config.FFMPEG_PATH), "sin ffmpeg")
@@ -72,6 +61,10 @@ class AnimeRenderTest(unittest.TestCase):
         video = spec.AnimeVideo(path)
         self.assertEqual(video.orig_events[0][2], "Hola,\nmundo")
         self.assertEqual(video.voice_events[0][2], "Día once")
+        p = video.project
+        self.assertEqual([c.blend for c in p.clips if c.name == "Día once"], ["normal", "diferencia"])   # shadow, mask
+        self.assertEqual([s.track for s in p.sounds], ["originales", "voz", "musica", "musica-cierre", "voz"])
+        self.assertEqual(len(p.sections), 2)
         self.assertEqual(cli.main([path, "--check"]), 0)
         self.assertEqual(cli.main([path]), 0)
         report = json.load(open(os.path.join(self.dir, "trabajo", "qa.json"), encoding="utf-8"))

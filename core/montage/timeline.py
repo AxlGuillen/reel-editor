@@ -1,18 +1,16 @@
-"""Pure time math of the montage: no FFmpeg, everything measured comes in as data.
+"""Pure time math of the band template: no FFmpeg, everything measured comes in as data.
 
 Two time domains. VOICE time is the one of voz-tiempos.json and of every number
 in the JSON. FINAL time is voice time plus the moments that pause the voice
 before it. Everything is cut in whole frames so no drift accumulates.
 
-Canvas 1080x1920: a slide band on top (680) and the bottom video (1240), or a
-slide at full screen (`completa` in the deck's manifest).
+A slide band and a video under it, or a slide at full screen (`completa` in the
+deck's manifest). Slides, bottom video and voice are all optional.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-WIDTH, HEIGHT, BAND = 1080, 1920, 680
-BOTTOM = HEIGHT - BAND
 SPAN_TOLERANCE_S = 0.05        # how much a span may run past its clip (cloned last frame)
 
 
@@ -38,6 +36,7 @@ class Moment:
     src: float             # second of the clip
     dur: float
     video: str             # "abajo" | "completa" | "ninguno"
+    speed: float = 1.0
     f0: int = 0
     f1: int = 0
 
@@ -57,11 +56,13 @@ class Span:
     f0: int
     f1: int
     src: float             # second of the source at f0
+    speed: float = 1.0
+    item: int = 0          # position in `tramos`
 
 
 @dataclass
 class Piece:
-    """An interval where nothing changes: one FFmpeg render."""
+    """An interval where nothing changes."""
     f0: int
     f1: int
     slide: str
@@ -70,6 +71,7 @@ class Piece:
     source: str | None     # bottom source key / moment path
     src: float             # second of the source at f0
     moment: int | None = None
+    span: int | None = None        # position in `tramos` of the bottom video
     transition: str | None = None
 
     @property
@@ -85,7 +87,6 @@ class Timeline:
     pieces: list[Piece]
     moments: list[Moment]
     voice: list[dict]              # {path, src0, src1, at (final s)}
-    duck: list[tuple[float, float]]
     used: dict[str, float] = field(default_factory=dict)   # source key → last second used
 
     @property
@@ -116,8 +117,6 @@ def place_voice(files: list[dict]) -> list[Voice]:
             raise SpecError(f"La voz {f['path']} empieza en {start:.2f} s, antes de que acabe la anterior.")
         out.append(Voice(f["path"], start, float(f["dur"])))
         end = out[-1].end
-    if not out:
-        raise SpecError("Falta la voz.")
     return out
 
 
@@ -163,16 +162,18 @@ def anchor(where, starts: list[tuple[str, float]], offset: float = 0.0) -> float
 
 
 def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], full_ids: set[str],
-          bottom: dict, durations: dict[str, float], moments: list[dict] | None = None, tail: float = 0.0,
-          transition: dict | None = None, duck: list[tuple[float, float]] | None = None) -> Timeline:
+          bottom: dict | None, durations: dict[str, float], moments: list[dict] | None = None, tail: float = 0.0,
+          transition: dict | None = None, length: float | None = None) -> Timeline:
     """The whole montage.
 
     bottom: {"continuo": {"source", "desde"}} (it stops while a full screen is on and goes on
     from there) or {"tramos": [{"source", "en", "offset", "desde"}]} (anchored in time: each
-    span runs from its anchor to the next one, covered or not).
+    span runs from its anchor to the next one, covered or not). Both accept "velocidad".
+    length: the video lasts this instead of voice + moments + tail.
     durations: {source key or moment path: seconds}. Raises SpecError."""
     F = lambda t: int(round(t * fps))
-    voice_end = voices[-1].end
+    voice_end = voices[-1].end if voices else 0.0
+    bottom = bottom or {}
 
     ms: list[Moment] = []
     for m in moments or []:
@@ -182,18 +183,20 @@ def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], ful
         dur = F(float(m["dur"])) / fps
         if dur <= 0:
             raise SpecError("Un momento no dura nada.")
-        ms.append(Moment(m["path"], at, float(m.get("desde", 0.0)), dur, m.get("video", "abajo")))
+        ms.append(Moment(m["path"], at, float(m.get("desde", 0.0)), dur, m.get("video", "abajo"),
+                         float(m.get("velocidad", 1.0))))
     ms.sort(key=lambda m: m.at)
     before = 0.0
     for m in ms:
         m.f0 = F(m.at + before)
         m.f1 = m.f0 + F(m.dur)
         before += m.dur
-        if m.path in durations and m.src + m.dur > durations[m.path] + SPAN_TOLERANCE_S:
-            raise SpecError(f"Momento {m.path}: pide hasta {m.src + m.dur:.2f} s y el clip dura "
+        need = m.src + m.dur * m.speed
+        if m.path in durations and need > durations[m.path] + SPAN_TOLERANCE_S:
+            raise SpecError(f"Momento {m.path}: pide hasta {need:.2f} s y el clip dura "
                             f"{durations[m.path]:.2f} s.")
 
-    total = F(voice_end + sum(m.dur for m in ms) + tail)
+    total = F(length if length is not None else voice_end + sum(m.dur for m in ms) + tail)
 
     slides: list[Slide] = []
     firsts = [(lid, F(shift(t, ms))) for lid, t in starts]
@@ -206,16 +209,17 @@ def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], ful
     used: dict[str, float] = {}
     spans: list[Span] = []
     if "tramos" in bottom:
-        raw = [(F(shift(anchor(s["en"], starts, float(s.get("offset", 0.0))), ms)), s) for s in bottom["tramos"]]
+        raw = [(F(shift(anchor(s["en"], starts, float(s.get("offset", 0.0))), ms)), s, i)
+               for i, s in enumerate(bottom["tramos"])]
         raw.sort(key=lambda x: x[0])
         if not raw or raw[0][0] > 0:
             raise SpecError("abajo: el primer tramo tiene que arrancar en el segundo 0.")
-        for k, (f0, s) in enumerate(raw):
+        for k, (f0, s, item) in enumerate(raw):
             f1 = raw[k + 1][0] if k + 1 < len(raw) else total
             if f1 <= f0:
                 raise SpecError(f"abajo: el tramo en {f0 / fps:.2f} s no dura nada.")
-            sp = Span(s["source"], f0, f1, float(s.get("desde", 0.0)))
-            end = sp.src + (f1 - f0) / fps
+            sp = Span(s["source"], f0, f1, float(s.get("desde", 0.0)), float(s.get("velocidad", 1.0)), item)
+            end = sp.src + (f1 - f0) / fps * sp.speed
             if end > durations[sp.source] + SPAN_TOLERANCE_S:
                 raise SpecError(f"abajo: el tramo de '{sp.source}' en {f0 / fps:.2f} s pide hasta el segundo "
                                 f"{end:.2f} de su clip, que dura {durations[sp.source]:.2f} s.")
@@ -229,27 +233,28 @@ def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], ful
     pieces: list[Piece] = []
     pos = 0                                                   # frames of the continuous bottom
     for a, b in zip(cuts, cuts[1:]):
-        sl = next(s for s in slides if s.f0 <= a < s.f1)
+        sl = next((s for s in slides if s.f0 <= a < s.f1), Slide("", a, b, False))
         mi = next((i for i, m in enumerate(ms) if m.f0 <= a < m.f1), None)
         m = ms[mi] if mi is not None else None
-        full, source, src, moment = sl.full, None, 0.0, None
+        full, source, src, moment, span = sl.full, None, 0.0, None, None
         if m and m.video == "completa":
-            full, source, src, moment = True, m.path, m.src + (a - m.f0) / fps, mi
+            full, source, src, moment = True, m.path, m.src + (a - m.f0) / fps * m.speed, mi
         elif m and m.video == "abajo":
             if sl.full:
                 raise SpecError(f"Momento sobre la lámina completa '{sl.id}': abajo no se vería "
                                 "(usa video completa o ninguno).")
-            source, src, moment = m.path, m.src + (a - m.f0) / fps, mi
-        elif not full:
+            source, src, moment = m.path, m.src + (a - m.f0) / fps * m.speed, mi
+        elif not full and bottom:
             if "tramos" in bottom:
                 sp = next(s for s in spans if s.f0 <= a < s.f1)
-                source, src = sp.source, sp.src + (a - sp.f0) / fps
+                source, src, span = sp.source, sp.src + (a - sp.f0) / fps * sp.speed, sp.item
             else:
                 c = bottom["continuo"]
-                source, src = c["source"], float(c.get("desde", 0.0)) + pos / fps
+                speed = float(c.get("velocidad", 1.0))
+                source, src = c["source"], float(c.get("desde", 0.0)) + pos / fps * speed
                 pos += b - a
-                used[source] = src + (b - a) / fps
-        pieces.append(Piece(a, b, sl.id, a - sl.f0, full, source, src, moment))
+                used[source] = src + (b - a) / fps * speed
+        pieces.append(Piece(a, b, sl.id, a - sl.f0, full, source, src, moment, span))
 
     if "continuo" in bottom:
         key = bottom["continuo"]["source"]
@@ -268,9 +273,7 @@ def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], ful
             at = a + sum(m.dur for m in ms if m.at <= a + 1e-3)
             out_voice.append({"path": v.path, "src0": a - v.start, "src1": b - v.start, "at": at})
 
-    ducks = [(shift(a, ms), shift(b, ms)) for a, b in duck or []]
-    ducks += [(m.f0 / fps, m.f1 / fps) for m in ms]
-    return Timeline(fps, total, slides, pieces, ms, out_voice, sorted(ducks), used)
+    return Timeline(fps, total, slides, pieces, ms, out_voice, used)
 
 
 def music_plan(durations: list[float], total: float, cross: float, loop: bool = True) -> list[int]:
@@ -297,7 +300,7 @@ def describe(tl: Timeline) -> str:
     t = lambda f: f"{int(f / fps // 60)}:{f / fps % 60:05.2f}"
     lines = [f"total {t(tl.total_frames)} ({tl.total:.3f} s, {tl.total_frames} cuadros a {fps} fps)"]
     for p in tl.pieces:
-        bottom = "COMPLETA" if p.full and p.source is None else f"{name(p.source)} @{p.src:.2f}"
+        bottom = f"{name(p.source)} @{p.src:.2f}" if p.source else "COMPLETA" if p.full else "—"
         extra = (f"  (lámina +{p.slide_offset / fps:.2f}s)" if p.slide_offset else "") + \
                 (f"  [momento {p.moment + 1}]" if p.moment is not None else "") + \
                 (f"  ~{p.transition}" if p.transition else "")

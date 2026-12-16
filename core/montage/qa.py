@@ -2,12 +2,13 @@
 FFmpeg); `measure` reads the file."""
 from __future__ import annotations
 
+import json
 import os
 import re
 
 import config
 from core import ffmpeg_runner
-from core.montage import timeline as T
+from core.montage.model import Project
 from modules.formats import audio
 
 FREEZE_MIN_S = 2.0
@@ -43,23 +44,24 @@ def unexpected(freezes: list[tuple[float, float]], allowed: list[tuple[float, fl
 
 
 def evaluate(m: dict, *, total: float, frames: int, allowed: list[tuple[float, float]],
-             freeze_min: float = FREEZE_MIN_S, rms_min: float = RMS_MIN_DB) -> dict:
+             freeze_min: float = FREEZE_MIN_S, rms_min: float = RMS_MIN_DB, tolerance: float = DUR_TOLERANCE_S,
+             margin: float = MARGIN_S, preview_mb: float = 30.0) -> dict:
     """m: {video_dur, audio_dur, frames, freezes, rms (dB every RMS_STEP_S), preview_mb}."""
     checks = {}
     checks["duracion"] = {
-        "ok": abs(m["video_dur"] - total) <= DUR_TOLERANCE_S and abs(m["audio_dur"] - total) <= DUR_TOLERANCE_S
-        and abs(m["video_dur"] - m["audio_dur"]) <= DUR_TOLERANCE_S,
+        "ok": abs(m["video_dur"] - total) <= tolerance and abs(m["audio_dur"] - total) <= tolerance
+        and abs(m["video_dur"] - m["audio_dur"]) <= tolerance,
         "esperada": round(total, 3), "video": round(m["video_dur"], 3), "audio": round(m["audio_dur"], 3)}
     checks["cuadros"] = {"ok": m["frames"] == frames, "esperados": frames, "medidos": m["frames"]}
-    bad = unexpected(m["freezes"], allowed, freeze_min)
+    bad = unexpected(m["freezes"], allowed, freeze_min, margin)
     checks["congelados"] = {"ok": not bad, "inesperados": bad,
                             "detectados": [(round(a, 2), round(b, 2)) for a, b in m["freezes"]]}
     rms = [float(v) for v in m["rms"]]
-    low = [{"s": round(i * RMS_STEP_S, 1), "db": round(v, 1)} for i, v in enumerate(rms) if v < rms_min]
+    low = [{"s": round(i * m.get("rms_step", RMS_STEP_S), 1), "db": round(v, 1)} for i, v in enumerate(rms) if v < rms_min]
     checks["rms"] = {"ok": bool(rms) and not low, "bajo_umbral": low, "umbral_db": rms_min,
                      "minimo_db": round(min(rms), 1) if rms else None}
     if m.get("preview_mb") is not None:
-        checks["preview"] = {"ok": m["preview_mb"] < 30, "mb": round(m["preview_mb"], 1)}
+        checks["preview"] = {"ok": m["preview_mb"] < preview_mb, "mb": round(m["preview_mb"], 1)}
     return {"ok": all(c["ok"] for c in checks.values()), "checks": checks}
 
 
@@ -70,44 +72,46 @@ def _probe(path: str, stream: str, entry: str, extra: tuple[str, ...] = ()) -> s
     return out.decode("utf-8", "replace").split()[0]
 
 
-BOTTOM_ZONE = f"crop={T.WIDTH}:{T.BOTTOM}:0:{T.BAND},scale=270:310"
-
-
-def measure(path: str, preview: str | None, freeze_min: float, total: float,
-            zone: str = BOTTOM_ZONE) -> dict:
-    # By default only the bottom area: a moving band must not hide a frozen gameplay.
-    log = ffmpeg_runner.capture(
-        [config.FFMPEG_PATH, "-nostats", "-hide_banner", "-i", path, "-an", "-vf",
-         f"{zone},freezedetect=n=-60dB:d={freeze_min}",
-         "-f", "null", "-"], timeout=3600, stderr=True).decode("utf-8", "replace")
+def measure(path: str, preview: str | None, freeze: str, total: float, memory: str = "", key: str = "") -> dict:
+    """freeze: the filter that finds what does not move. By default only where the video is: a
+    moving slide must not hide a frozen gameplay."""
+    log, know = None, [key, freeze]
+    step = min(RMS_STEP_S, total / 2)            # a very short video still gets two windows
+    if key and os.path.isfile(memory):
+        with open(memory, encoding="utf-8") as fh:
+            saved = json.load(fh)
+        log = saved["log"] if saved["de"] == know else None
+    if log is None:
+        log = ffmpeg_runner.capture(
+            [config.FFMPEG_PATH, "-nostats", "-hide_banner", "-i", path, "-an", "-vf", freeze, "-f", "null", "-"],
+            timeout=3600, stderr=True).decode("utf-8", "replace")
+        log = "\n".join(line for line in log.splitlines() if "freeze_" in line)
+        if key:
+            with open(memory, "w", encoding="utf-8") as fh:
+                json.dump({"de": know, "log": log}, fh)
     return {"video_dur": float(_probe(path, "v:0", "duration")),
             "audio_dur": float(_probe(path, "a:0", "duration")),
             "frames": int(_probe(path, "v:0", "nb_read_packets", ("-count_packets",))),
-            "freezes": parse_freezes(log, total), "rms": audio.envelope(path, step=RMS_STEP_S),
+            "freezes": parse_freezes(log, total), "rms": audio.envelope(path, step=step), "rms_step": step,
             "preview_mb": os.path.getsize(preview) / 1e6 if preview else None}
 
 
-def check(video) -> dict:
-    tl = video.timeline
-    freeze_min = float(video.qa.get("congelado_min", FREEZE_MIN_S))
-    allowed = tl.full_ranges() + [tuple(r) for r in video.qa.get("congelados_ok", [])]
-    m = measure(video.out, video.preview if os.path.isfile(video.preview) else None, freeze_min, tl.total)
-    return evaluate(m, total=tl.total, frames=tl.total_frames, allowed=allowed, freeze_min=freeze_min,
-                    rms_min=float(video.qa.get("rms_min", RMS_MIN_DB)))
-
-
-def check_anime(video) -> dict:
-    """Whole canvas; the closing slide may hold still. Repeated scenes fail unless «repetidos_ok»."""
-    total = video.total
-    freeze_min = float(video.qa.get("congelado_min", ANIME_FREEZE_MIN_S))
-    allowed = [tuple(r) for r in video.qa.get("congelados_ok", [])]
-    if video.closing:
-        allowed.append((video.cut.total, total))
-    m = measure(video.out, video.preview if os.path.isfile(video.preview) else None, freeze_min, total,
-                zone="scale=270:480")
-    report = evaluate(m, total=total, frames=video.total_frames, allowed=allowed, freeze_min=freeze_min,
-                      rms_min=float(video.qa.get("rms_min", RMS_MIN_DB)))
-    ok = not video.repeated or bool(video.qa.get("repetidos_ok"))
-    report["checks"]["planos_repetidos"] = {"ok": ok, "repetidos": video.repeated}
-    report["ok"] = report["ok"] and ok
+def check(p: Project, key: str = "", repeated: list[str] | None = None) -> dict:
+    """The finished video against what the project says. `key`: of its picture, whose frozen parts are
+    measured only once. repeated: scenes used twice (anime); they fail unless «repetidos_ok»."""
+    q = p.qa
+    freeze_min = float(q.get("congelado_min", FREEZE_MIN_S if repeated is None else ANIME_FREEZE_MIN_S))
+    zone = q.get("zona") or p.qa_zone
+    crop = f"crop={':'.join(str(int(v)) for v in zone)}," if zone else ""
+    w, h = zone[:2] if zone else (p.width, p.height)
+    freeze = f"{crop}scale=270:{round(270 * h / w / 2) * 2},freezedetect=n={q.get('congelado_ruido', -60)}dB:d={freeze_min}"
+    path = p.preview if os.path.isfile(p.preview) else None
+    m = measure(p.out, path, freeze, p.total, os.path.join(p.work, "congelados.json"), key)
+    report = evaluate(m, total=p.total, frames=p.total_frames, allowed=p.frozen_ok, freeze_min=freeze_min,
+                      rms_min=float(q.get("rms_min", RMS_MIN_DB)), tolerance=float(q.get("tolerancia", DUR_TOLERANCE_S)),
+                      margin=float(q.get("margen", MARGIN_S)), preview_mb=float(p.preview_cfg["mb"]))
+    if repeated is not None:
+        ok = not repeated or bool(q.get("repetidos_ok"))
+        report["checks"]["planos_repetidos"] = {"ok": ok, "repetidos": repeated}
+        report["ok"] = report["ok"] and ok
     return report

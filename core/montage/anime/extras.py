@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import config
 from core import ffmpeg_runner
 from core.montage.anime import timeline as A
-from core.montage.render import FFMPEG, ffrun
+from core.montage.picture import FFMPEG, ffrun
 from core.montage.timeline import SpecError
 
 W, H = 1080, 1920

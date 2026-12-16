@@ -20,22 +20,21 @@ import json
 import os
 import sys
 
-from core.montage import align, qa, render, spec
+from core.montage import align, base, qa, render, spec
 from core.montage import timeline as T
-from core.montage.anime import render as anime_render
 from core.montage.anime import spec as anime_spec
 from core.montage.anime import timeline as anime_time
 
 
 def load(path: str):
-    """The JSON's «tipo» picks the template; without it, the band-and-gameplay montage."""
-    data = spec._read(os.path.abspath(path), "el JSON del video")
+    """The JSON's «tipo» picks the template; without it, the band one (or a free montage of `pistas`)."""
+    data = base.read(os.path.abspath(path), "el JSON del video")
     kind = data.get("tipo")
     if kind is None:
-        return spec.Video(path)
+        return spec.Video(path, data)
     if kind == "anime":
         return anime_spec.AnimeVideo(path, data)
-    raise T.SpecError(f"tipo desconocido: {kind!r} (anime, o sin «tipo» para el montaje con láminas).")
+    raise T.SpecError(f"tipo desconocido: {kind!r} (anime, o sin «tipo» para láminas y `pistas`).")
 
 
 def _extra(argv: list[str]) -> int:
@@ -72,9 +71,8 @@ def _extra(argv: list[str]) -> int:
     return 0
 
 
-def _report(video) -> int:
-    anime = getattr(video, "kind", "") == "anime"
-    report = qa.check_anime(video) if anime else qa.check(video)
+def _report(video, key: str = "") -> int:
+    report = qa.check(video.project, key, getattr(video, "repeated", None))
     report.update({"video": video.out, "preview": video.preview})
     path = os.path.join(video.work, "qa.json")
     with open(path, "w", encoding="utf-8") as fh:
@@ -115,31 +113,21 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--sobrescribir", action="store_true", help="reemplaza la salida si ya existe")
         a = p.parse_args(argv)
         video = load(a.video)
-        anime = getattr(video, "kind", "") == "anime"
         if a.check:
-            print(video.describe() if anime else T.describe(video.timeline))
+            print(video.describe())
             if os.path.exists(video.out):
                 print(f"ojo: la salida ya existe: {video.out}")
             return 0
-        os.makedirs(video.work, exist_ok=True)
         if a.qa:
             return _report(video)
         if os.path.exists(video.out) and not a.sobrescribir:
             raise T.SpecError(f"La salida ya existe: {video.out} (usa --sobrescribir).")
-        engine = anime_render if anime else render
-        if anime:
-            print(f"{video.name}: {video.total:.2f} s, {len(video.segments)} segmentos")
-            for w in video.warnings:
-                print(f"  ojo: {w}")
-        else:
-            print(f"{video.name}: {video.timeline.total:.2f} s, {len(video.timeline.pieces)} piezas")
-        picture = engine.render_video(video)
-        print("  audio…")
-        sound = engine.render_audio(video)
-        engine.mux(video, picture, sound)
-        render.make_preview(video)
+        print(f"{video.name}: {video.project.total:.2f} s")
+        for w in video.warnings:
+            print(f"  ojo: {w}")
+        key = render.render(video.project)
         print(f"salida: {video.out}\nvista previa: {video.preview}")
-        return _report(video)
+        return _report(video, key)
     except T.SpecError as exc:
         print(f"error:\n  {exc}", file=sys.stderr)
         return 2
