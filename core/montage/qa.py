@@ -12,6 +12,7 @@ from modules.formats import audio
 
 FREEZE_MIN_S = 2.0
 RMS_MIN_DB = -35.0
+ANIME_FREEZE_MIN_S = 3.0      # anime holds a drawing for ~2.6 s on purpose
 RMS_STEP_S = 5.0
 DUR_TOLERANCE_S = 0.1
 MARGIN_S = 0.75               # transitions and the still tail of a full-screen slide
@@ -69,11 +70,15 @@ def _probe(path: str, stream: str, entry: str, extra: tuple[str, ...] = ()) -> s
     return out.decode("utf-8", "replace").split()[0]
 
 
-def measure(path: str, preview: str | None, freeze_min: float, total: float) -> dict:
-    # Only the bottom area: a moving band must not hide a frozen gameplay.
+BOTTOM_ZONE = f"crop={T.WIDTH}:{T.BOTTOM}:0:{T.BAND},scale=270:310"
+
+
+def measure(path: str, preview: str | None, freeze_min: float, total: float,
+            zone: str = BOTTOM_ZONE) -> dict:
+    # By default only the bottom area: a moving band must not hide a frozen gameplay.
     log = ffmpeg_runner.capture(
         [config.FFMPEG_PATH, "-nostats", "-hide_banner", "-i", path, "-an", "-vf",
-         f"crop={T.WIDTH}:{T.BOTTOM}:0:{T.BAND},scale=270:310,freezedetect=n=-60dB:d={freeze_min}",
+         f"{zone},freezedetect=n=-60dB:d={freeze_min}",
          "-f", "null", "-"], timeout=3600, stderr=True).decode("utf-8", "replace")
     return {"video_dur": float(_probe(path, "v:0", "duration")),
             "audio_dur": float(_probe(path, "a:0", "duration")),
@@ -89,3 +94,20 @@ def check(video) -> dict:
     m = measure(video.out, video.preview if os.path.isfile(video.preview) else None, freeze_min, tl.total)
     return evaluate(m, total=tl.total, frames=tl.total_frames, allowed=allowed, freeze_min=freeze_min,
                     rms_min=float(video.qa.get("rms_min", RMS_MIN_DB)))
+
+
+def check_anime(video) -> dict:
+    """Whole canvas; the closing slide may hold still. Repeated scenes fail unless «repetidos_ok»."""
+    total = video.total
+    freeze_min = float(video.qa.get("congelado_min", ANIME_FREEZE_MIN_S))
+    allowed = [tuple(r) for r in video.qa.get("congelados_ok", [])]
+    if video.closing:
+        allowed.append((video.cut.total, total))
+    m = measure(video.out, video.preview if os.path.isfile(video.preview) else None, freeze_min, total,
+                zone="scale=270:480")
+    report = evaluate(m, total=total, frames=video.total_frames, allowed=allowed, freeze_min=freeze_min,
+                      rms_min=float(video.qa.get("rms_min", RMS_MIN_DB)))
+    ok = not video.repeated or bool(video.qa.get("repetidos_ok"))
+    report["checks"]["planos_repetidos"] = {"ok": ok, "repetidos": video.repeated}
+    report["ok"] = report["ok"] and ok
+    return report

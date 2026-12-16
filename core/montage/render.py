@@ -194,7 +194,7 @@ def mux(video, picture: str, sound: str) -> None:
 def make_preview(video) -> None:
     """540x960, 30 fps, with a bitrate cap that keeps it under 30 MB at any length."""
     os.makedirs(os.path.dirname(video.preview), exist_ok=True)
-    rate = max(150, int((PREVIEW_MB - 3) * 8000 / video.timeline.total) - 96)
-    ffrun([*FFMPEG, "-i", video.out, "-vf", "scale=540:960", "-r", "30", "-c:v", "libx264", "-crf", "27",
+    rate = max(150, int((PREVIEW_MB - 3) * 8000 / getattr(video, "timeline", video).total) - 96)
+    ffrun([*FFMPEG, "-i", video.out, "-vf", "scale=540:960", "-r", str(getattr(video, "preview_fps", 30)), "-c:v", "libx264", "-crf", "27",
            "-maxrate", f"{rate}k", "-bufsize", f"{rate * 2}k", "-preset", "veryfast", "-c:a", "aac", "-b:a", "96k",
            "-movflags", "+faststart", video.preview])

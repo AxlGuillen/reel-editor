@@ -82,3 +82,58 @@ anclados al tiempo y corren aunque algo los tape. Un tramo que pide más de lo q
   "transicion": null
 }
 ```
+
+## Plantilla anime narrado (`"tipo": "anime"`)
+
+Los «Día N. Recordando lo cruel que es el anime». Mismo CLI, mismo QA y vista previa; sin `tipo` el JSON es el
+montaje de banda y gameplay de arriba. La elección de toma la hace la persona (o Claude); **todos los tiempos salen
+de la duración de la voz**. Lienzo 1080×1920 a 24000/1001 (una fuente a 60 fps se convierte sola).
+
+```
+python -m core.montage planos <episodio.mkv> <planos.json>           # cambios de plano de una fuente
+python -m core.montage hojas <video.json> <carpeta> --fuente e53 --desde 17:30 --hasta 18:30
+python -m core.montage palabras <carpeta-voz> <palabras.json> --prompt "nombres propios"
+python -m core.montage <video.json> --check                          # tomas, tiempos y avisos
+python -m core.montage <video.json>                                  # render + vista previa + QA
+python -m core.montage portada <video.json>
+```
+
+| Clave | Qué es |
+|---|---|
+| `fuentes.<k>` | `archivo`; `planos` (ruta, o `{"archivo","base"}` para listas con tiempo global = base + segundo); `recorte` `[w,h,x,y]` (quita subtítulos quemados); `pista` de audio (`0:a:0`); `subtitulos` `[[desde, hasta, texto]]` o `ass` (traducción .ass), en tiempo de la fuente |
+| `voz` | `carpeta` con los `<bloque>.mp3`; `palabras` (`carpeta/palabras.json`); `lead` 0.15; `colchon` 0.30 |
+| `bloques[]` con voz | `{"voz": "a01", "tomas": [["e53 17:10", 3.8], ["e53 17:16"]]}`: el número es el segundo **de la voz** donde corta; la última toma llena el resto. `colchon`, y `desemboca` (los últimos N s muestran lo que viene justo antes del siguiente original) |
+| `bloques[]` original | `{"original": ["e51 5:12.2", "5:17.3"]}`; `imagen` `[[toma, segundos], [toma]]` cambia la imagen sin cortar el audio |
+| por toma o bloque | `{"toma", "hasta", "encuadre": "A"/"B"/"C", "foco": 0–1, "bn": true}` |
+| `encuadres[]`, `base`, `partir` | encuadre por rango de la fuente; proporción de B (1.0 = 1080×1080; 0.8 = 4:5); segmento que se parte en B/C (5.5 s) |
+| `texto` | `arreglos` (palabra mal oída → correcta, `·` une dos) y `frases_arreglo` |
+| `musica` | `archivo`, `volumen` 0.05, `lufs` -14, `rampa` 0.4, `fade_out` 2, `cubrir` true |
+| `cierre` | `lamina` (mp4 de la tira), `voz` (cta.mp3), `voz_en` 0.35, `volumen` 0.05. Sin él sale solo el cuerpo |
+| `portada` | `carpeta`, `dia`, `nombre`, `variantes[]` `{"id","toma","foco","oscuro" 0.8,"y" 1290,"ratio" 0.75}` |
+| `qa` | además: `repetidos_ok`; `congelado_min` vale 3 s (el anime sostiene dibujos ~2.6 s) |
+
+- Encuadres: **B** es la base (recorte sobre el mismo cuadro desenfocado), C el 16:9 entero, A vertical completo.
+  Cada cambio de plano es un corte; un segmento de más de 5.5 s alterna B y C.
+- Texto con mezcla Diferencia: la narración al centro (palabra agrupada) y la traducción de los originales abajo.
+- Audio en pasada aparte: cama original (muda bajo la voz), música que se pausa en los originales y voces; -16 LUFS.
+  El cierre tiene su propia pasada de volumen.
+- `cubrir`: si la pieza de música es más corta que el video, salta atrás durante un original. `false` reproduce los
+  scripts viejos, que se quedaban sin música al final.
+- `--check` avisa: voz por debajo del 70 %, originales seguidos o sin subtítulo, tomas que pasan de su plano.
+  Un plano repetido hace fallar el QA.
+
+Ejemplo completo: `Videos\ReelForge\Motor\anime-dia11\dia11.json`.
+
+```json
+{
+  "tipo": "anime", "salida": "Dia 12.mp4",
+  "fuentes": {"e53": {"archivo": ".../S03E16.mkv", "planos": "planos-e53.json", "ass": "es-e53.ass"}},
+  "voz": {"carpeta": "audio/voz-clon"},
+  "bloques": [
+    {"voz": "a01", "tomas": [["17:10.1", 3.8], ["17:16.4"]]},
+    {"original": ["17:47", "18:13"]}
+  ],
+  "musica": {"archivo": ".../Nocturno.flac"},
+  "cierre": {"lamina": ".../cruel-final.mp4", "voz": "audio/voz-clon/cta.mp3"}
+}
+```
