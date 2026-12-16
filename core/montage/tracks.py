@@ -2,22 +2,31 @@
 of visual and sound options that the templates share, so an option means the same everywhere."""
 from __future__ import annotations
 
+import math
 import os
 
 from PIL import Image
 
-from core.montage import media, text, values
+from core.montage import captions, media, text, values
 from core.montage.model import Clip, Sound
 from core.montage.timeline import SpecError
 
 TIME = {"id", "en", "tras", "con", "final", "offset", "dur", "fin", "tipo", "archivo"}
 LOOK = {"posicion", "ancla", "tamano", "ajuste", "foco", "recorte", "opacidad", "escala", "zoom", "radio", "borde",
-        "congelar", "entrada", "salida", "capa", "geometria", "filtro", "alfa"}
+        "congelar", "entrada", "salida", "capa", "geometria", "filtro", "alfa", "relleno"}
 PLAY = {"desde", "hasta", "velocidad"}
-SOUND = {"volumen", "nivelar", "fade_in", "fade_out", "curva", "pista", "ducking", "filtro"}
+SOUND = {"volumen", "nivelar", "fade_in", "fade_out", "curva", "pista", "ducking", "filtro", "bajar", "limite"}
+SAID = {"credito", "subtitulos", "censura"}
 TEXT = {"texto", *text.STYLE}
-KNOWN = {"video": TIME | LOOK | PLAY | {"audio"}, "imagen": TIME | LOOK, "texto": (TIME | LOOK | TEXT) - {"archivo"},
+KNOWN = {"video": TIME | LOOK | PLAY | SAID | {"audio"}, "imagen": TIME | LOOK, "texto": (TIME | LOOK | TEXT) - {"archivo"},
          "audio": TIME | PLAY | SOUND}
+FILL = {"difuso": 24, "pasadas": 2, "brillo": -0.3}
+CREDIT = {"letra": "arialbd.ttf", "tam": 28, "color": "white", "alinear": "izquierda", "ancho_max": None,
+          "caja": {"color": "0x0f1923@0.85", "margen": [12, 9], "alto": 44}, "x": 24, "desde_abajo": 70}
+BADGE_TOP = 24                         # px from the top of the clip to the credit with a platform
+SUBTITLE = {"letra": "arialbd.ttf", "tam": 46, "color": "white", "ancho_max": 940, "renglones": "llenos",
+            "interlinea": 1.39, "ancla": [0.5, 0], "altura": 0.62,
+            "caja": {"color": "#000000cd", "margen": [16, 5], "radio": 10, "por_renglon": True}}
 LEVEL = {"modo": "ganancia", "tp": -1.5, "lra": 11, "max": 30.0, "desde": 0.0}
 FADES = ("fade", "fundido")
 XFADES = tuple("""wipeleft wiperight wipeup wipedown slideleft slideright slideup slidedown circlecrop rectcrop
@@ -68,6 +77,10 @@ def sound_options(d: dict, lufs: float) -> dict:
             out[field] = d[key]
     if "ducking" in d:
         out["duck"] = ducking(d["ducking"])
+    if d.get("bajar"):
+        out["dips"] = captions.dips(d["bajar"])
+    if d.get("limite") is not None:
+        out["limit"] = min(1.0, max(0.0625, values.factor(d["limite"])))
     return out
 
 
@@ -137,9 +150,13 @@ def place(d: dict, canvas: tuple[int, int], size: tuple[int, int], anchor=(0.0, 
     w = even(h * size[0] / size[1]) if w is None else even(w)
     h = even(w * size[1] / size[0]) if h is None else even(h)
     bw, bh = w, h
+    out = {}
     if fit == "contener":
         k = min(w / size[0], h / size[1])
         w, h = min(w, even(size[0] * k)), min(h, even(size[1] * k))
+        if d.get("relleno") and (w, h) != (bw, bh):
+            out["geometry"] = filled(d["relleno"], (bw, bh), (w, h), crop)
+            w, h = bw, bh
 
     def along(v, total: int, box: int, real: int, a: float):
         if v is None:
@@ -154,7 +171,22 @@ def place(d: dict, canvas: tuple[int, int], size: tuple[int, int], anchor=(0.0, 
     pos = d.get("posicion") or [None, None]
     anchor = [PLACES.get(a, a) for a in d.get("ancla", anchor)]
     return {"x": along(pos[0], W, bw, w, anchor[0]), "y": along(pos[1], H, bh, h, anchor[1]), "w": w, "h": h,
-            "fit": "estirar" if fit == "contener" else fit, "crop": crop}
+            "fit": "estirar" if fit == "contener" else fit, "crop": crop, **out}
+
+
+def filled(how, box: tuple[int, int], real: tuple[int, int], crop: list | None) -> str:
+    """The whole picture on its box, over itself blurred (true or {"difuso", "pasadas", "brillo"}) or over a color."""
+    (w, h), (rw, rh) = box, real
+    first = f"crop={':'.join(str(v) for v in crop)}," if crop else ""
+    x, y = (w - rw) // 2, (h - rh) // 2
+    if isinstance(how, str):
+        r, g, b, _ = text.color(how)
+        return f"{first}scale={rw}:{rh},pad={w}:{h}:{x}:{y}:0x{r:02x}{g:02x}{b:02x}"
+    o = {**FILL, **(how if isinstance(how, dict) else {})}
+    blur = f",boxblur={float(o['difuso']):g}:{int(o['pasadas'])}" if o["difuso"] and o["pasadas"] else ""
+    dark = f",eq=brightness={float(o['brillo']):g}" if o["brillo"] else ""
+    return (f"{first}split[a][b];[a]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}{blur}{dark}[bg];"
+            f"[b]scale={rw}:{rh}[fg];[bg][fg]overlay={x}:{y}")
 
 
 def inside(crop: list[int], size: tuple[int, int]) -> list[int]:
@@ -181,6 +213,74 @@ def text_clips(content: str, d: dict, folder: str, canvas, fps: float, **fields)
     return out
 
 
+def merged(shared: dict, own: dict) -> dict:
+    """Options of a clip over the shared ones; what is a group in both is merged too."""
+    both = {k: {**shared[k], **v} for k, v in own.items() if isinstance(v, dict) and isinstance(shared.get(k), dict)}
+    return {**shared, **own, **both}
+
+
+# -- what goes stuck to a clip --------------------------------------------------
+def credit(ctx, label, clip: Clip) -> list[Clip]:
+    """The label of a clip, inside its box: a text, or ["kick", "channel"] / {"plataforma", "texto"}."""
+    mine = getattr(ctx, "data", {}).get("credito") or {}
+    if isinstance(label, dict):
+        mine = {**mine, **{k: v for k, v in label.items() if k not in ("plataforma", "texto")}}
+        label = [label.get("plataforma"), label.get("texto", "")]
+    platform, who = (None, label) if isinstance(label, str) else label
+    folder = os.path.join(ctx.work, "capas")
+    spot = dict(f0=clip.f0, f1=clip.f1, layer=clip.layer + 0.5)
+    if platform:
+        dr = text.badge(str(platform), str(who), mine, folder)
+        out = [Clip(dr.path, w=dr.w, h=dr.h, x=0, y=0, kind="imagen", alpha=True, name=f"{platform} {who}", **spot)]
+        size = (dr.w, dr.h)
+        if mine.get("posicion"):
+            where = place({"posicion": mine["posicion"], "ancla": mine.get("ancla", [0, 0])}, ctx.canvas, size, natural=size)
+            out[0].x, out[0].y = where["x"], where["y"]
+            return out
+        st = {"x": CREDIT["x"], **mine}
+        top = st.get("desde_arriba", clip.h - st["desde_abajo"] if "desde_abajo" in st else BADGE_TOP)
+    else:
+        st = {**CREDIT, **mine}
+        if isinstance(st["caja"], dict):
+            st["caja"] = {**CREDIT["caja"], **st["caja"]}
+            if not {"letra", "tam", "caja"} & set(mine):
+                st["caja"]["ancho"] = 20 + 17 * len(who)            # the label of always
+        out = text_clips(who, {"posicion": [0, 0], "ancla": [0, 0], **st}, folder, ctx.canvas, ctx.rate, **spot)
+        if st.get("posicion"):
+            return out
+        top = st.get("desde_arriba", clip.h - st["desde_abajo"])
+    for c in out:
+        c.x, c.y = (values.shift(v, values.at(u, 0) + d) for v, u, d in ((clip.x, c.x, st["x"]), (clip.y, c.y, top)))
+    return out
+
+
+def said(ctx, d: dict, path: str, src: float, dur: float, speed: float) -> captions.Caption:
+    """Subtitles and swear words of the part of a file that a clip plays."""
+    sub = captions.subtitle_options(d.get("subtitulos"))
+    if sub is not None:
+        sub = merged(getattr(ctx, "data", {}).get("subtitulos") or {}, sub)
+    got = captions.of(path, src, dur, speed, sub, d.get("censura"), getattr(ctx, "path", lambda p: p))
+    if got.heard is not None and hasattr(ctx, "heard"):
+        ctx.heard.append((os.path.basename(path), got.heard))
+    return got
+
+
+def subtitles(ctx, d: dict, got: captions.Caption, clip: Clip) -> list[Clip]:
+    """The lines as texts over the clip."""
+    out, st = [], merged(SUBTITLE, merged(getattr(ctx, "data", {}).get("subtitulos") or {},
+                                          captions.subtitle_options(d.get("subtitulos")) or {}))
+    if not st.get("posicion"):
+        x, y = values.at(clip.x, 0), values.at(clip.y, 0)
+        st["posicion"] = [round(x + clip.w / 2), round(y + clip.h * float(st["altura"]))]
+    for a, b, line in got.lines:
+        # A frame shows the line if its own second is inside [a, b).
+        f0, f1 = (min(clip.f1, clip.f0 + max(0, math.ceil(t * ctx.rate - 1e-6))) for t in (a, b))
+        if f1 > f0 and line.strip():
+            out += text_clips(line, st, os.path.join(ctx.work, "capas"), ctx.canvas, ctx.rate, f0=f0, f1=f1,
+                              layer=clip.layer + 0.6)
+    return out
+
+
 # -- the section ----------------------------------------------------------------
 class Tracks:
     """ctx: the video being loaded; it gives file(path, what), anchor(where) → final second,
@@ -192,12 +292,15 @@ class Tracks:
         self.times: dict[int, tuple] = {}
         for k, t in enumerate(tracks):
             where = f"pistas[{k + 1}]"
-            shared = {a: b for a, b in t.items() if a not in ("clips", "id", "subtitulos", "rol")}
             clips = t.get("clips")
+            # Lines of text, unless the track has files: then they are the subtitles of its videos.
+            texts = "subtitulos" in t and not (t.get("archivo") or any(c.get("archivo") for c in clips or []))
+            lines = t["subtitulos"] if texts else []
+            shared = {a: b for a, b in t.items() if a not in ("clips", "id", "rol") and not (texts and a == "subtitulos")}
             if clips is None:
-                clips = [{}] if "subtitulos" not in t else []
+                clips = [] if texts else [{}]
             clips = [{"final" if t.get("tiempo") == "final" else "en": a, "fin": {"final": b} if
-                      t.get("tiempo") == "final" else b, "texto": s} for a, b, s in t.get("subtitulos", [])] + list(clips)
+                      t.get("tiempo") == "final" else b, "texto": s} for a, b, s in lines] + list(clips)
             shared.pop("tiempo", None)
             track = t.get("id") or t.get("rol") or f"pista-{k + 1}"
             prev = None
@@ -348,11 +451,14 @@ class Tracks:
                 if need > m.dur + 0.1 and clips[-1].freeze is None:
                     self.warnings.append(f"{d['_where']}: {name} dura {m.dur:.2f} s y se pide hasta {need:.2f}: "
                                          "se queda en el último cuadro")
+                clip, got = clips[-1], said(ctx, d, d["archivo"], src, end - start, speed)
+                clips += [*(credit(ctx, d["credito"], clip) if d.get("credito") else []), *subtitles(ctx, d, got, clip)]
                 if d.get("audio"):
                     if m.audio:
                         opts = d["audio"] if isinstance(d["audio"], dict) else {}
                         sounds.append(Sound(d["archivo"], start, end - start, track=d["_track"], src=src,
                                             speed=speed, **sound_options(opts, ctx.lufs)))
+                        sounds[-1].dips += got.dips
                     else:
                         self.warnings.append(f"{d['_where']}: {name} no tiene audio")
         return clips, sounds

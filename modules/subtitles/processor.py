@@ -259,7 +259,8 @@ def _get_model(name: str, device: str, compute: str):
 
 def transcribe(video_path: str, params: SubtitlesParams,
                job_id: str | None = None, initial_prompt: str | None = None,
-               hotwords: str | None = None, batched: bool = False) -> list[dict]:
+               hotwords: str | None = None, batched: bool = False, vad: bool = True,
+               allow_empty: bool = False, device: str | None = None) -> list[dict]:
     """Transcribe el audio y devuelve segmentos con palabras y timestamps.
 
     Cada segmento: {"id", "start", "end", "text", "words":[{word,start,end}]}.
@@ -267,16 +268,22 @@ def transcribe(video_path: str, params: SubtitlesParams,
     `initial_prompt` / `hotwords`: faster-whisper's, to get names right
     (competitivo passes the teams, players and champions of the game).
     `batched`: faster-whisper's BatchedInferencePipeline (see _run_transcription).
+    `vad`: False also listens to what Silero takes for noise (shouts, a voice over a game).
+    `device`: "cpu" to get the same words on any machine; by default the GPU if there is one.
+    `allow_empty`: a silent file is an empty list instead of an error.
     """
     # One Whisper at a time on the GPU: the other jobs wait their turn (core/scheduler.py).
     with scheduler.slot("whisper", job_id):
-        return _transcribe(video_path, params, job_id, initial_prompt, hotwords, batched)
+        return _transcribe(video_path, params, job_id, initial_prompt, hotwords, batched, vad, allow_empty, device)
 
 
 def _transcribe(video_path: str, params: SubtitlesParams, job_id: str | None,
-                initial_prompt: str | None, hotwords: str | None, batched: bool = False) -> list[dict]:
+                initial_prompt: str | None, hotwords: str | None, batched: bool = False,
+                vad: bool = True, allow_empty: bool = False, device: str | None = None) -> list[dict]:
     hints = {k: v for k, v in (("initial_prompt", initial_prompt), ("hotwords", hotwords)) if v}
-    device, compute = _get_device()
+    if not vad:
+        hints["vad_filter"] = False
+    device, compute = ("cpu", "int8") if device == "cpu" else _get_device()
     try:
         model = _get_model(params.model, device, compute)
     except Exception:
@@ -295,7 +302,7 @@ def _transcribe(video_path: str, params: SubtitlesParams, job_id: str | None,
         model = _get_model(params.model, "cpu", "int8")
         segments = _run_transcription(model, video_path, params, job_id, batched=batched, **hints)
 
-    if not segments:
+    if not segments and not allow_empty:
         raise RuntimeError(
             "No se detectó voz en el video. "
             "Revisá que el video tenga audio con narración."
@@ -350,9 +357,8 @@ def _run_transcription(model, video_path: str, params: SubtitlesParams,
             video_path,
             language=lang,
             word_timestamps=True,
-            vad_filter=True,
             beam_size=5,
-            **hints,
+            **{"vad_filter": True, **hints},
         )
 
     segments: list[dict] = []

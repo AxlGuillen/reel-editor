@@ -74,6 +74,8 @@ class Sound:
     level: dict | None = None          # {"lufs", "modo": "ganancia"|"loudnorm", "tp", "lra", "max", "desde"}
     filter: str | None = None
     duck: list = field(default_factory=list)       # [{"con", "factor", "rampa", "rangos", "umbral"}]
+    dips: list = field(default_factory=list)       # [(from, to, what is left)]: seconds from its start
+    limit: float | None = None         # nothing above this peak, after the volume
 
     @property
     def end(self) -> float:
@@ -171,7 +173,7 @@ def merge(windows: list[tuple[float, float]], gap: float = 0.01) -> list[tuple[f
 def duck_windows(s: Sound, sounds: list[Sound], listen=None) -> list[tuple]:
     """[(from, to, what is left of the volume, ramp down, ramp up)] for a sound, in final time.
     listen(sound, threshold) → windows where it really sounds, for the rules with «umbral»."""
-    out = []
+    out = [(s.start + a, s.start + b, left, 0.001, 0.001) for a, b, left in s.dips if b > 0 and a < s.dur]
     for rule in s.duck:
         ramp = rule.get("rampa", 0.4)
         down, up = ramp if isinstance(ramp, (list, tuple)) else (ramp, ramp)

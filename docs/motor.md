@@ -3,7 +3,8 @@
 Un video = un archivo JSON de datos, no un script. Por dentro es un editor declarativo: un **lienzo**, **clips** en
 capas (video, imagen, texto) y **sonidos**. Hay tres formas de escribir el JSON y las tres llegan a lo mismo:
 
-- **Plantilla de banda** (sin `tipo`): láminas + video de abajo + voz + momentos + música. Guías y «Hoy toca».
+- **Plantilla de banda** (sin `tipo`): láminas + video de abajo + voz + momentos + música. Guías, «Hoy toca», noticias
+  y series (con `bloques`).
 - **Plantilla anime** (`"tipo": "anime"`): los «Día N. Recordando lo cruel que es el anime».
 - **Solo `pistas`**: montaje libre. `pistas` también se puede sumar a cualquiera de las dos plantillas.
 
@@ -29,7 +30,8 @@ Salida: 0 bien · 1 falló el QA o FFmpeg · 2 el JSON o un insumo está mal (se
 | `tracks.py` | la sección `pistas` → clips y sonidos, y el significado de cada opción (las plantillas usan los mismos lectores) |
 | `model.py` | `Project`, `Clip`, `Sound`: lo único que conoce el render. Puro |
 | `values.py` | números fijos o con fotogramas clave |
-| `text.py` | dibuja un texto en PNG; desde ahí es una imagen más |
+| `text.py` | dibuja un texto o la etiqueta de un crédito en PNG; desde ahí es una imagen más |
+| `captions.py` | lo que se oye en un clip (Whisper, guardado por archivo), sus renglones y las groserías |
 | `picture.py` | video por piezas, con caché |
 | `sound.py` | audio en una pasada aparte |
 | `render.py`, `qa.py` | unión con `-c:v copy`, vista previa y revisión |
@@ -70,6 +72,7 @@ Un **volumen** es un factor (`0.5`) o decibeles (`"-6dB"`).
 | `master` | `{"tp": -1.5, "lra": 11, "bitrate": "192k"}` | pasada final de loudnorm; además `lufs` (`null`: sin pasada) y `filtro` |
 | `video` | `{"calidad": 18, "preset": "p4", "extra": ["-rc","vbr","-b:v","0"]}` | encode; anime: 19, `p5`, sin extra. `codec`: lista con los flags completos, manda sobre lo demás. `color`: etiqueta de color del archivo (`"bt709"` en anime; sin ella en lo demás) |
 | `vista_previa` | `{"ancho": 540, "fps": 30, "mb": 30, "crf": 27}` | `mb` es el tope |
+| `credito`, `subtitulos` | — | estilo de todos los créditos y de todos los subtítulos de clips (abajo) |
 | `transiciones` | `[]` | de **todo el lienzo**: `{"en", "offset", "tipo", "dur"}`; entra sobre el último cuadro de lo anterior |
 | `ducking` | `{"con": ["momentos"], "factor": 0.4, "rampa": 0.4}` | regla (o lista) de la pista `musica`; ver Audio |
 | `qa` | `congelado_min` 2 (anime 3), `rms_min` -35, `margen` 0.75, `tolerancia` 0.1, `congelado_ruido` -60 | además `congelados_ok` `[[a,b]]`, `zona` `[w,h,x,y]` (donde se busca lo congelado) y, en anime, `repetidos_ok` |
@@ -101,6 +104,7 @@ sus clips**; el clip la puede cambiar. Una pista de un solo clip se escribe sin 
 | `posicion` | centrado | `[x, y]` **animable**, o `izquierda`/`centro`/`derecha`, `arriba`/`centro`/`abajo` |
 | `ancla` | `[0, 0]`; textos `[0.5, 0.5]` | qué punto de la caja cae en `posicion` |
 | `ajuste` | `cubrir` | `cubrir`, `contener` o `estirar` |
+| `relleno` | — | con `contener`: `true` = el mismo cuadro desenfocado detrás, `{"difuso": 24, "pasadas": 2, "brillo": -0.3}`, o un color |
 | `recorte` | — | `[w, h, x, y]` de la fuente |
 | `foco` | `[0.5, 0.5]` | **animable**: qué parte queda al cubrir y hacia dónde va el zoom (0 a 1) |
 | `zoom` | 1 | **animable**: se acerca dentro de su caja (por debajo de 1 no hace nada) |
@@ -120,11 +124,12 @@ segundos del video y no de la voz).
 | Clave | Por defecto |
 |---|---|
 | `letra` / `tam` / `color` | `Poppins-ExtraBold.ttf` (ruta, `assets/fonts` o Windows) / 60 / `white` |
-| `ancho_max` / `alinear` / `interlinea` / `mayusculas` | 980 px (parte en renglones parejos) / `centro` / 1.15 / `false` |
+| `ancho_max` / `alinear` / `interlinea` / `mayusculas` | 980 px / `centro` / 1.15 / `false` |
+| `renglones` | `parejos`; `llenos` mete en cada uno lo que quepa |
 | `separacion` | —; px entre la tinta de los renglones, en vez de `interlinea` |
 | `contorno` | —; `{"ancho": 6, "color": "black"}` |
 | `sombra` | —; `true` o `{"color": "black", "opacidad": 0.6, "difuso": 12, "dilatar": 9, "fuerza": 1.6, "dx": 0, "dy": 0}` |
-| `caja` | —; `{"color": "#000000b0", "margen": [24, 14], "radio": 0, "ancho", "alto"}` |
+| `caja` | —; `{"color": "#000000b0", "margen": [24, 14], "radio": 0, "ancho", "alto", "por_renglon": false}` (`true`: una caja por renglón) |
 | `mezcla` | `normal`; `diferencia` invierte lo que tiene debajo (fija: sin fotogramas clave ni transiciones) |
 
 **Audio.** Un clip de video es mudo hasta que lleva `"audio": true` o `"audio": {…}`; un clip de audio lleva las mismas
@@ -137,12 +142,38 @@ opciones directo:
 | `fade_in`, `fade_out`, `curva` | 0, 0, `tri` | segundos; curva de [afade](https://ffmpeg.org/ffmpeg-filters.html#afade-1) |
 | `pista` | `0:a:0` | qué pista de audio del archivo |
 | `filtro` | — | cadena libre, antes del volumen |
+| `bajar` | — | `[[desde, hasta], ...]` en segundos del clip: ahí casi se calla. O `{"rangos", "volumen": 0.12, "margen": 0.05}` |
+| `limite` | — | tope de los picos después del volumen: factor o `"-1dB"` |
 | `ducking` | — | regla o lista: `{"con": ["voz"], "factor": 0.4` o `"db": -8, "rampa": 0.4` o `[baja, sube], "umbral": -40, "rangos": [[a, b]]}` |
 
 `con` son los `id` de las pistas que la agachan; las de las plantillas se llaman `voz`, `momentos`, `abajo`, `musica` y
 `originales`. Sin `umbral` agacha mientras dura el clip; con él, solo mientras suena por encima de esos dB.
 `"rol"` en la pista pone un punto de partida: `voz` (nivelada), `momento` (nivelado, fundidos 0.08/0.12) o `musica`
 (loudnorm a -14, volumen 0.05, fundidos 1/1.5).
+
+### Crédito, subtítulos y censura de un clip
+
+Sirven en cualquier clip de video: en `pistas`, `momentos` y `bloques` (en `abajo`, solo el crédito). Van pegados al clip:
+duran lo mismo y salen dentro de su caja.
+
+| Clave | Qué es |
+|---|---|
+| `credito` | `"un texto"` (etiqueta de siempre), o con plataforma: `["kick", "baldu"]` / `{"plataforma", "texto"}` + estilo |
+| `subtitulos` | `true`: los oye Whisper. `[[desde, hasta, "texto"], ...]`: a mano, en segundos del clip. O `{...}` con lo de abajo |
+| `censura` | `true` o `{...}`: tapa las groserías en los subtítulos («put4», «m13rd4») y baja el volumen en esa palabra |
+
+- **Estilo del crédito** (en `credito` de arriba, para todos): `x` 24, `desde_arriba` (24 con plataforma), `desde_abajo`
+  (70 en el de texto) o `posicion`; `letra`, `tam`, `color`. Con plataforma además `fondo` y `plataformas`
+  `{"kick": ["color", "color de la letra"]}`: trae youtube, twitch y kick; x, tiktok y las demás van en gris.
+- **`subtitulos`**: `lineas`, `palabras` 6 y `max_s` 2.4 (cuándo corta el renglón; también al acabar la frase), `cambios`
+  `{"Valdu": "Baldu"}` (`""` quita la palabra), `modelo` `medium`, `idioma` `es`, `vad` `false`, `prompt` (nombres
+  propios), `dispositivo` (`"cpu"`: oye lo mismo en cualquier equipo; la GPU puede dar otras palabras), y el estilo de
+  **Texto**. Sin `posicion`, centrado al `altura` 0.62 de su clip. Lo común se pone en `subtitulos` de arriba.
+- Whisper corre una vez por archivo (`cache/montage/oido/`). `--check` imprime lo que oyó en cada clip ya en el formato de
+  las líneas a mano: se copia, se corrige y se pega.
+- **`censura`**: usa `assets/formats/groserias_es.txt` (u otra `lista`) más las `palabras` del JSON; `vocales`
+  `{"a": "4", "e": "3", "i": "1", "o": "0"}`, `volumen` 0.12, `margen` 0.05 s a cada lado. Oye el clip aunque los subtítulos
+  sean a mano; lo que Whisper no oiga se baja con `audio.bajar`.
 
 ### Ejemplo: algo encima de una guía
 
@@ -163,20 +194,56 @@ hay momentos, el motor los corre solo. Todas las secciones son opcionales (sin `
 | `cola` (0), `duracion` | segundos de más al final (voz + momentos + cola), o la duración exacta |
 | `banda` | `{"alto": 680, "lado": "arriba"}` (o `abajo`) |
 | `laminas.carpeta`, `.manifest` | los mp4 del deck con su `manifest.json`; `completa: true` llena el lienzo |
-| `laminas.tiempos` | ruta de `voz-tiempos.json` o lista `[["id", segundo], ...]` |
-| `laminas.reposo`, `.cortes` | lámina de reposo; `{"id": {"hasta": s, "luego": "id"}}`. Acepta las opciones de «Cómo se ve» (solo en las de banda) |
+| `laminas.tiempos` | ruta de `voz-tiempos.json`, lista `[["id", segundo], ...]`, o por parte de voz `{"p01": [["id", segundo de la parte], ...]}` (ruta o directo; la parte es el nombre del archivo de voz, o su `parte`) |
+| `laminas.reposo`, `.cortes` | lámina de reposo (al principio si nada empieza en 0, y bajo un clip si la vigente es completa); `{"id": {"hasta": s, "luego": "id"}}`. Acepta las opciones de «Cómo se ve» (solo en las de banda) |
 | `voz` | archivo, o lista de archivos / `{"archivo", "inicio"}` + opciones de audio (por defecto `nivelar: true`) |
-| `abajo` | continuo `{"archivo", "desde"}` o `{"fuentes": {...}, "tramos": [...]}` |
+| `bloques` | voces y clips en orden (abajo); sustituye a `voz` |
+| `abajo` | continuo `{"archivo", "desde"}`, varios seguidos `{"seguidos": [{"archivo", "desde", "hasta"}, ...], "bucle": true}`, o `{"fuentes": {...}, "tramos": [...]}` |
 | `abajo.tramos[]` | `{"fuente", "en": id o segundo, "offset", "desde"}`; cada uno dura hasta el siguiente |
 | en la fuente y en el tramo | `credito`, `audio`, `velocidad` y «Cómo se ve». Aquí `filtro` **reemplaza** recorte y ajuste |
-| `credito` | estilo de la etiqueta: `x` 24, `desde_abajo` 70, `letra` `arialbd.ttf`, `tam` 28, `caja`…, o `posicion` |
-| `momentos[]` | `{"archivo", "en", "offset", "desde", "dur", "video": "abajo"/"completa"/"ninguno"}` + `credito`, «Cómo se ve» y `audio` (por defecto nivelado, fundidos 0.08/0.12; `false` lo calla): la voz se pausa y suena el clip |
+| `momentos[]` | `{"archivo", "en", "offset", "desde", "dur", "video": "abajo"/"completa"/"ninguno"}` + `credito`, «Cómo se ve» y `audio` (por defecto nivelado, fundidos 0.08/0.12; `false` lo calla): la voz se pausa y suena el clip. Sin `dur`, hasta `hasta` o el final del archivo |
 | `musica` | `{"pistas": [ruta o {"archivo","desde"}], "volumen" 0.02, "lufs" -14, "cruce" 3, "bucle" true, "fade_in" 1, "fade_out" 1.5}` + opciones de audio |
-| `transicion` | `{"entrada": "smoothup", "salida": "smoothdown", "dur": 0.4}` al entrar y salir de pantalla completa, o `null` |
+| `transicion` | `{"entrada": "smoothup", "salida": "smoothdown", "dur": 0.4}` al entrar y salir de pantalla completa, o `null`. `entre`: entre dos completas seguidas (por defecto, corte). `minimo`: si lo que entra dura menos segundos que esto, corte |
 
-El video continuo **se detiene** mientras hay pantalla completa y sigue donde se quedó. Los tramos van anclados al
+El video continuo (uno o `seguidos`) **se detiene** mientras algo lo tapa y sigue donde se quedó; con `bucle`, al
+acabarse vuelve al primero. Los tramos van anclados al
 tiempo y corren aunque algo los tape. Un tramo que pide más de lo que dura su clip es un error (en `pistas` es un aviso
 y se queda en el último cuadro).
+
+### `bloques`: voz, clip, voz, clip…
+
+Una lista en orden, o `{"pausa": 0.3, "voz": {...}, "clip": {...}, "orden": [...]}`: `voz` y `clip` son las opciones comunes
+(las de una voz y las de un momento) y cada bloque puede cambiarlas. Un bloque es `{"archivo", ...}` o solo la ruta; si
+es audio es voz y si es video es clip. `pausa` son los segundos entre bloques.
+
+No es otro sistema de tiempos: cada voz queda como una de `voz` con su `inicio` y cada clip como un momento
+(`momento-1`, `momento-2`…). Las anclas y los segundos de voz funcionan igual (las pausas cuentan como voz).
+
+### Ejemplo: noticia
+
+```json
+{
+  "nombre": "jinetes-nate", "fps": 30, "cola": 0.6, "salida": "nate.mp4",
+  "laminas": {"carpeta": ".../jinetes-nate/video-out/laminas-arriba", "reposo": "j2-reposo", "tiempos": "tiempos.json"},
+  "transicion": {"entre": "slideleft"},
+  "bloques": {
+    "clip": {"ajuste": "contener", "relleno": true, "subtitulos": true, "censura": true},
+    "orden": [
+      "voz/p01.wav",
+      {"archivo": "c01.mp4", "credito": ["kick", "elmiillor"], "subtitulos": [[0.5, 2.5, "Solo ha parado a Nate"]]},
+      "voz/p02.wav",
+      {"archivo": "c02.mp4", "credito": ["kick", "nateruu"], "audio": {"bajar": [[3.1, 3.6]]}},
+      {"archivo": "meme.mp4", "credito": ["x", "@alguien"], "subtitulos": false}
+    ]
+  },
+  "abajo": {"seguidos": [{"archivo": "31.mp4", "hasta": 20}, {"archivo": "28.mp4", "desde": 44, "hasta": 53}]},
+  "musica": {"pistas": ["NIGHTFALL.mp3"]},
+  "ducking": {"factor": 0}
+}
+```
+
+Ejemplos completos: `Videos\ReelForge\Motor\noticias\motor\nate.json` y `baldu.json`. Esos llevan `nivelar`, `limite`, fundidos
+y `dispositivo` puestos para igualar a `armar_noticia.py`; en un video nuevo no hacen falta.
 
 ### Ejemplo: sobrescribir lo de siempre
 
@@ -247,8 +314,8 @@ El diario es banda + bloques de voz y momentos + un recopilatorio con la cámara
 }
 ```
 
-Faltan las comodidades que hoy da `modules/formats`: que la cámara y el crédito vayan pegados a la fuente sin repetirla,
-buscar solo el pico del clip y los zooms de la reacción, censurar groserías en los subtítulos, las tarjetas HTML, los
+Faltan las comodidades que hoy da `modules/formats`: que la cámara vaya pegada a la fuente sin repetirla,
+buscar solo el pico del clip y los zooms de la reacción, las tarjetas HTML, los
 colores de marca y el manifest. Un Top N es lo mismo con los clips encadenados en una pista (cada uno entra después del
 anterior).
 

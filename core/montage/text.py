@@ -10,21 +10,27 @@ from dataclasses import dataclass
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 
 import config
+from core.montage import values
 from core.montage.timeline import SpecError
 
 STYLE = {
     "letra": "Poppins-ExtraBold.ttf", "tam": 60, "color": "white", "alinear": "centro",
-    "ancho_max": 980,                 # wraps in even rows; null: only where the text has \n
+    "ancho_max": 980,                 # wraps in rows; null: only where the text has \n
+    "renglones": "parejos",           # of similar length | "llenos": each one as full as it fits
     "interlinea": 1.15,               # × tam between baselines
     "separacion": None,               # px between the INK of the rows, instead of interlinea
     "mayusculas": False,
     "contorno": None,                 # {"ancho", "color"}
     "sombra": None,                   # {"color", "opacidad", "difuso", "dilatar", "fuerza", "dx", "dy"}
-    "caja": None,                     # {"color", "margen": [x, y], "radio", "ancho", "alto"}
+    "caja": None,                     # {"color", "margen": [x, y], "radio", "ancho", "alto", "por_renglon"}
     "mezcla": "normal",               # "diferencia": inverts what is under it
 }
 SHADOW = {"color": "black", "opacidad": 0.6, "difuso": 12, "dilatar": 9, "fuerza": 1.6, "dx": 0, "dy": 0}
-BOX = {"color": "#000000b0", "margen": [24, 14], "radio": 0, "ancho": None, "alto": None}
+BOX = {"color": "#000000b0", "margen": [24, 14], "radio": 0, "ancho": None, "alto": None, "por_renglon": False}
+BADGE = {"letra": "impact.ttf", "tam": 42, "color": "#f5b83d", "fondo": "#0a0e18e6"}
+# Color of each platform and of its name; one that is not here is grey.
+PLATFORMS = {"youtube": ["#e62117", "white"], "twitch": ["#9146ff", "white"], "kick": ["#53fc18", "#0a0a0a"],
+             "x": ["#3c3c3c", "white"], "tiktok": ["#3c3c3c", "white"]}
 
 
 @dataclass
@@ -57,6 +63,20 @@ def font_path(name: str) -> str:
         if os.path.isfile(p):
             return p
     raise SpecError(f"Falta la letra: {name} (ruta, assets/fonts o C:\\Windows\\Fonts).")
+
+
+def fill(text: str, font, width: int | None) -> list[str]:
+    """Rows of at most `width`, each one with as many words as it fits."""
+    out = []
+    for line in text.split("\n"):
+        row = ""
+        for word in line.split():
+            if row and width and font.getlength(f"{row} {word}") > width:
+                out.append(row)
+                row = ""
+            row = f"{row} {word}".strip()
+        out.append(row)
+    return out
 
 
 def wrap(text: str, font, width: int | None) -> list[str]:
@@ -104,7 +124,10 @@ def draw(text: str, style: dict, folder: str) -> list[Drawn]:
         if st["contorno"] else None
     path = font_path(st["letra"])
     font = ImageFont.truetype(path, int(st["tam"]))
-    rows = wrap(str(text).upper() if st["mayusculas"] else str(text), font, st["ancho_max"])
+    # What the shape of the old keys does not say is left out: the same text keeps its file.
+    full = values.choice(st.pop("renglones"), ("parejos", "llenos"), "parejos", "renglones") == "llenos"
+    per_row = bool(box and box.pop("por_renglon"))
+    rows = (fill if full else wrap)(str(text).upper() if st["mayusculas"] else str(text), font, st["ancho_max"])
 
     # Where each row goes inside the block (its ink).
     inks = [font.getbbox(r) if r.strip() else (0, 0, 0, 0) for r in rows]
@@ -123,7 +146,13 @@ def draw(text: str, style: dict, folder: str) -> list[Drawn]:
     th = max(1, th)
     mx, my = box["margen"] if box else (0, 0)
     bw, bh = (tw + 2 * mx, th + 2 * my)
-    if box:
+    if per_row:                       # the same height whatever the letters, so the rows do not jump
+        letters = sum(font.getmetrics())
+        row_h = int(box["alto"] or letters + 2 * my)
+        step = row_h + int(st["separacion"]) if st["separacion"] is not None else round(st["tam"] * st["interlinea"])
+        bh = (len(rows) - 1) * step + row_h
+        tops = [k * step + (row_h - letters) // 2 - my for k in range(len(rows))]
+    elif box:
         bw, bh = int(box["ancho"] or bw), int(box["alto"] or bh)
     grow = (stroke["ancho"] if stroke else 0)
     if shadow:
@@ -131,7 +160,8 @@ def draw(text: str, style: dict, folder: str) -> list[Drawn]:
     pad = _even(grow + 2)
     w, h = _even(bw + 2 * pad), _even(bh + 2 * pad)
 
-    key = hashlib.sha1(json.dumps([text, st, shadow, box, stroke, path, rows], sort_keys=True).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps([text, st, shadow, box, stroke, path, rows, *(["renglon"] if per_row else [])],
+                                  sort_keys=True).encode()).hexdigest()[:16]
     os.makedirs(folder, exist_ok=True)
     name = lambda part: os.path.join(folder, f"t_{key}{part}.png")
     diff = st["mezcla"] == "diferencia"
@@ -174,11 +204,43 @@ def draw(text: str, style: dict, folder: str) -> list[Drawn]:
         mask.save(out[-1].path)
         return out
     if box:
-        shape = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(shape).rounded_rectangle((pad, pad, pad + bw - 1, pad + bh - 1), int(box["radio"]), fill=255)
+        shape, spans = Image.new("L", (w, h), 0), [(0, 0, bw, bh)]
+        if per_row:
+            spans = []
+            for k, b in enumerate(inks):
+                free = tw - (b[2] - b[0])
+                x = {"izquierda": 0, "derecha": free}.get(st["alinear"], free / 2)
+                spans.append((x, k * step, x + b[2] - b[0] + 2 * mx, k * step + row_h))
+        for x0, y0, x1, y1 in spans:
+            ImageDraw.Draw(shape).rounded_rectangle((pad + x0, pad + y0, pad + x1 - 1, pad + y1 - 1),
+                                                    int(box["radio"]), fill=255)
         paint(shape, color(box["color"]))
     if stroke:
         paint(ink(int(stroke["ancho"])), color(stroke["color"]))
     paint(mask, color(st["color"]))
     im.save(out[-1].path)
+    return out
+
+
+def badge(platform: str, who: str, style: dict, folder: str) -> Drawn:
+    """The credit with its platform: a tab with the color of the platform and the name of the channel."""
+    st = {**BADGE, **{k: v for k, v in style.items() if k in BADGE}}
+    back, ink = {**PLATFORMS, **(style.get("plataformas") or {})}.get(platform.lower(), ["#3c3c3c", "white"])
+    k, path = float(st["tam"]) / 42, font_path(st["letra"])
+    px = lambda v: round(v * k)
+    small, big = ImageFont.truetype(path, px(38)), ImageFont.truetype(path, px(42))
+    platform, who = platform.upper(), who.upper()
+    tab = int(small.getlength(platform)) + px(36)
+    w, h = _even(tab + int(big.getlength(who)) + px(40)), _even(px(62))
+    key = hashlib.sha1(json.dumps([platform, who, st, back, ink, path], sort_keys=True).encode()).hexdigest()[:16]
+    os.makedirs(folder, exist_ok=True)
+    out = Drawn(os.path.join(folder, f"c_{key}.png"), w, h, 0, 0, w, h)
+    if not os.path.isfile(out.path):
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.polygon([(0, 0), (tab, 0), (tab, h), (px(14), h), (0, px(48))], fill=color(back))
+        d.text((px(18), px(8)), platform, font=small, fill=color(ink))
+        d.rectangle([tab, 0, w, h], fill=color(st["fondo"]))
+        d.text((tab + px(20), px(5)), who, font=big, fill=color(st["color"]))
+        im.save(out.path)
     return out

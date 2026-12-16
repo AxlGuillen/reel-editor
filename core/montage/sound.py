@@ -123,6 +123,7 @@ def mix_command(p: Project, section: tuple, stems: list[tuple], out: str) -> lis
         chain = [AFMT, f"atrim=start={pre:.5f}:duration={dur * s.speed:.5f}", "asetpts=PTS-STARTPTS",
                  tempo(s.speed), f"apad=whole_dur={dur:.5f}", f"atrim=0:{dur:.5f}", s.filter or "",
                  f"volume={gain:.2f}dB" if gain else "", volume_filter(s, ducks, cut), *fades,
+                 f"alimiter=limit={s.limit:g}:level=0" if s.limit else "",
                  f"adelay={round((a - t0) * RATE)}S:all=1" if a > t0 else ""]
         graph.append(f"[{k}:{stream.split(':', 1)[1]}]{','.join(c for c in chain if c)}[s{k}]")
         labels.append(f"[s{k}]")

@@ -25,15 +25,19 @@ def _mask(word: str) -> str:
     return word if len(word) <= 2 else word[0] + "*" * (len(word) - 2) + word[-1]
 
 
-def censor(text: str, words: list[str]) -> str:
+def swear_pattern(words: list[str]) -> re.Pattern:
+    """Whole words, any case, with or without a final s/es."""
+    alts = "|".join(sorted((re.escape(w) for w in words), key=len, reverse=True))
+    return re.compile(rf"(?<![\wáéíóúüñ])((?:{alts})(?:es|s)?)(?![\wáéíóúüñ])", re.I)
+
+
+def censor(text: str, words: list[str], mask=_mask) -> str:
     """Covers the swear words on screen keeping the first and last letter
     («coño» → «c**o», «Joder» → «J***r»). Matches whole words, any case, with
     or without a final s/es."""
     if not words:
         return text
-    alts = "|".join(sorted((re.escape(w) for w in words), key=len, reverse=True))
-    pat = re.compile(rf"(?<![\wáéíóúüñ])((?:{alts})(?:es|s)?)(?![\wáéíóúüñ])", re.I)
-    return pat.sub(lambda m: _mask(m.group(1)), text)
+    return swear_pattern(words).sub(lambda m: mask(m.group(1)), text)
 
 
 # --- diario ----------------------------------------------------------------------------------

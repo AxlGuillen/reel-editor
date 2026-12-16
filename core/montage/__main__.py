@@ -115,6 +115,8 @@ def main(argv: list[str] | None = None) -> int:
         video = load(a.video)
         if a.check:
             print(video.describe())
+            for name, lines in video.heard:
+                print(f"  oído en {name}: {json.dumps(lines, ensure_ascii=False)}")
             if os.path.exists(video.out):
                 print(f"ojo: la salida ya existe: {video.out}")
             return 0

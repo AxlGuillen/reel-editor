@@ -14,11 +14,10 @@ XFADE = {"entrada": "smoothup", "salida": "smoothdown", "dur": 0.4}
 MUSIC = {"volumen": 0.02, "lufs": -14.0, "cruce": 3.0, "bucle": True, "fade_in": 1.0, "fade_out": 1.5}
 MOMENT = {"nivelar": True, "fade_in": 0.08, "fade_out": 0.12}
 BAND = {"alto": 680, "lado": "arriba"}
-CREDIT = {"letra": "arialbd.ttf", "tam": 28, "color": "white", "alinear": "izquierda", "ancho_max": None,
-          "caja": {"color": "0x0f1923@0.85", "margen": [12, 9], "alto": 44}, "x": 24, "desde_abajo": 70}
-KEYS = {"cola", "duracion", "laminas", "voz", "abajo", "momentos", "transicion", "banda", "credito"}
-# Order of the layers; `pistas` go from 10 on.
-BOTTOM, CREDITS, SLIDES, FULL_MOMENT = 0, 1, 2, 3
+BLOCKS = {"pausa": 0.3, "voz": {}, "clip": {}}
+KEYS = {"cola", "duracion", "laminas", "voz", "abajo", "momentos", "transicion", "banda", "bloques"}
+# Order of the layers (what is stuck to a clip goes just over it); `pistas` go from 10 on.
+BOTTOM, SLIDES, FULL_MOMENT = 0, 2, 3
 
 
 class Video(Base):
@@ -45,8 +44,12 @@ class Video(Base):
             except T.SpecError as exc:
                 missing.append(str(exc))
 
-        step(self._slides)
-        voices = step(self._voices)
+        # Voice second of each part of the voice (by its file name) and of the end; clips of the blocks.
+        self.parts: dict[str, float] = {}
+        self.voice_end, self.block_clips = None, []
+        voices = step(self._blocks if d.get("bloques") else self._voices)
+        if voices is not None:
+            step(self._slides)
         bottom = step(self._bottom)
         moments = step(self._moments)
         self.music = step(self._music)
@@ -55,7 +58,7 @@ class Video(Base):
             raise T.SpecError("\n  ".join(missing))
 
         length = d.get("duracion")
-        if length is None and not voices:
+        if length is None and not voices and not self.block_clips:
             if self.starts or bottom:
                 raise T.SpecError("Sin voz hace falta «duracion» para saber cuánto dura el video.")
             length = extra.length() + float(d.get("cola", 0))
@@ -66,7 +69,7 @@ class Video(Base):
         self.timeline = T.build(
             fps=self.rate, voices=voices, starts=self.starts, full_ids=self.full_ids, moments=self.moments,
             bottom=bottom, tail=float(d.get("cola", 0.0)), durations=self.durations, transition=self.transition,
-            length=length)
+            length=length, rest=(d.get("laminas") or {}).get("reposo"), voice_end=self.voice_end)
         self.project = self._project(extra)
 
     # -- sections ------------------------------------------------------------
@@ -81,11 +84,13 @@ class Video(Base):
         self.full_ids = {i for i, m in items.items() if m.get("completa")}
         times = need(cfg, "tiempos", "laminas")
         if isinstance(times, str):
-            data = read(self.path(times), "voz-tiempos.json")
-            times = [(i, v["inicio"]) for i, v in data["laminas"].items()]
+            times = read(self.path(times), "los tiempos de las láminas")
+        if isinstance(times, dict):
+            times = [(i, v["inicio"]) for i, v in times["laminas"].items()] if "laminas" in times \
+                else T.part_times(times, self.parts)
         self.starts = T.slide_starts(times, cfg.get("cortes"), cfg.get("reposo"))
         self.slide_files = {}
-        for lid, _ in self.starts:
+        for lid in dict.fromkeys([i for i, _ in self.starts] + ([cfg["reposo"]] if cfg.get("reposo") in items else [])):
             if lid not in items:
                 raise T.SpecError(f"La lámina '{lid}' no está en el manifest ({folder}).")
             self.slide_files[lid] = self.file(os.path.join(folder, items[lid]["archivo"]), f"la lámina {lid}")
@@ -99,9 +104,42 @@ class Video(Base):
             elif isinstance(item, list):
                 item = {"archivo": item[0], "inicio": item[1]}
             p = self.file(need(item, "archivo", "voz"), "la voz")
-            files.append({"path": p, "dur": self.duration(p), "start": item.get("inicio")})
+            files.append({"path": p, "dur": self.duration(p), "start": item.get("inicio"), "part": self._part(item)})
             self.voice_options[p] = {"nivelar": True, **{k: v for k, v in item.items() if k in tracks.SOUND}}
-        return T.place_voice(files)
+        out = T.place_voice(files)
+        for f, v in zip(files, out):
+            self.parts.setdefault(f["part"], v.start)
+        return out
+
+    @staticmethod
+    def _part(item: dict) -> str:
+        return str(item.get("parte") or os.path.splitext(os.path.basename(item["archivo"]))[0])
+
+    def _blocks(self) -> list[T.Voice]:
+        """«bloques»: voice parts and clips in order. It only says where each thing goes: the voices
+        are those of «voz» with their start, and the clips are moments."""
+        cfg = self.data["bloques"]
+        cfg = {**BLOCKS, **({"orden": cfg} if isinstance(cfg, list) else cfg)}
+        if self.data.get("voz"):
+            self.warnings.append("con «bloques», la voz es la de los bloques: «voz» se ignora")
+        items, missing = [], []
+        for b in need(cfg, "orden", "bloques"):
+            b = {"archivo": b} if isinstance(b, str) else b
+            clip = media.kind(need(b, "archivo", "bloques.orden")) != "audio"
+            b = {**tracks.merged(cfg["clip" if clip else "voz"], b), "clip": clip}
+            try:
+                b["path"] = self.file(b["archivo"], "el clip" if clip else "la voz")
+                items.append({**b, "part": self._part(b), "dur": b.get("dur") if clip else self.duration(b["path"])})
+            except T.SpecError as exc:
+                missing.append(str(exc))
+        if missing:
+            raise T.SpecError("\n  ".join(dict.fromkeys(missing)))
+        placed, self.parts, self.voice_end = T.sequence(items, float(cfg["pausa"]))
+        self.block_clips = [{k: v for k, v in {**b, "en": b["at"]}.items() if v is not None} for b in placed if b["clip"]]
+        for b in placed:
+            if not b["clip"]:
+                self.voice_options[b["path"]] = {"nivelar": True, **{k: v for k, v in b.items() if k in tracks.SOUND}}
+        return T.place_voice([{"path": b["path"], "dur": b["dur"], "start": b["at"]} for b in placed if not b["clip"]])
 
     def _source(self, key: str, s: dict) -> str:
         p = self.file(need(s, "archivo", f"abajo '{key}'"), "el video de abajo")
@@ -116,6 +154,18 @@ class Video(Base):
         if "archivo" in cfg:
             key = self._source(os.path.splitext(os.path.basename(cfg["archivo"]))[0], cfg)
             return {"continuo": {"source": key, "desde": cfg.get("desde", 0.0), "velocidad": tracks.speed_of(cfg)}}
+        if "seguidos" in cfg:
+            shared = {k: v for k, v in cfg.items() if k not in ("seguidos", "bucle")}
+            items = []
+            for n, s in enumerate(cfg["seguidos"]):
+                s = {**shared, **({"archivo": s} if isinstance(s, str) else s)}
+                key = self._source(f"{os.path.splitext(os.path.basename(need(s, 'archivo', 'abajo.seguidos')))[0]}#{n + 1}", s)
+                end, has = float(s.get("hasta", self.durations[key])), self.durations[key]
+                if end > has + T.SPAN_TOLERANCE_S:
+                    self.warnings.append(f"abajo.seguidos: '{key}' pide hasta {end:.2f} s y dura {has:.2f}")
+                items.append({"source": key, "desde": s.get("desde", 0.0), "hasta": min(end, has),
+                              "velocidad": tracks.speed_of(s)})
+            return {"continuo": items, "bucle": cfg.get("bucle", True)} if items else None
         for key, s in need(cfg, "fuentes", "abajo").items():
             self._source(key, s)
         self.spans = need(cfg, "tramos", "abajo")
@@ -130,11 +180,13 @@ class Video(Base):
 
     def _moments(self) -> list[dict]:
         out = []
-        for m in self.data.get("momentos") or []:
+        for m in [*self.block_clips, *(self.data.get("momentos") or [])]:
             p = self.file(need(m, "archivo", "momentos"), "el clip del momento")
-            need(m, "en", "momentos"), need(m, "dur", "momentos")
-            self.durations[p] = self.duration(p)
-            out.append({**m, "path": p, "velocidad": tracks.speed_of(m), "video": values.choice(
+            need(m, "en", "momentos")
+            has, speed = self.duration(p), tracks.speed_of(m)
+            self.durations[p] = has
+            dur = m.get("dur", (float(m.get("hasta", has)) - float(m.get("desde", 0.0))) / speed)
+            out.append({**m, "path": p, "dur": dur, "velocidad": speed, "video": values.choice(
                 m.get("video", "abajo"), ("abajo", "completa", "ninguno"), "abajo", "momentos.video")})
         return out
 
@@ -164,18 +216,6 @@ class Video(Base):
         return Clip(path, f0, f1, **{**fields, **tracks.place(options, self.canvas, (m.w, m.h)),
                                      **tracks.look_options(options, self.rate)})
 
-    def _credit(self, p: Project, label: str, f0: int, f1: int, low: int) -> None:
-        """The source's label, over the bottom edge (`low`) of the video."""
-        mine = self.data.get("credito") or {}
-        st = {**CREDIT, **mine}
-        if isinstance(st["caja"], dict):
-            st["caja"] = {**CREDIT["caja"], **st["caja"]}
-            if not {"letra", "tam", "caja"} & set(mine):
-                st["caja"]["ancho"] = 20 + 17 * len(label)            # the label of always
-        st = {"posicion": [st["x"], low - st["desde_abajo"]], "ancla": [0, 0], **st}
-        p.clips += tracks.text_clips(label, st, os.path.join(self.work, "capas"), self.canvas, self.rate,
-                                     f0=f0, f1=f1, layer=CREDITS)
-
     def _project(self, extra: tracks.Tracks) -> Project:
         tl, rate = self.timeline, self.rate
         W, H = self.canvas
@@ -191,7 +231,6 @@ class Video(Base):
         full = (W, H, 0, 0)
         slides = (W, band_h, 0, 0 if top else H - band_h)
         rest = (W, H - band_h, 0, band_h if top else 0)
-        low = rest[3] + rest[1]
 
         def look(options: dict) -> dict:
             return {k: v for k, v in options.items() if k in tracks.LOOK | {"velocidad"}}
@@ -202,12 +241,12 @@ class Video(Base):
         for s in tl.slides:
             own = {} if s.full else look(self.data["laminas"])
             p.clips.append(self._clip(self.slide_files[s.id], s.f0, s.f1, {"ajuste": "estirar", **own},
-                                      full if s.full else slides, layer=SLIDES, name=s.id))
+                                      full if s.full else slides, src=s.skip / rate, layer=SLIDES, name=s.id))
 
         for piece in tl.pieces:
             if piece.transition:
                 kind, frames = tracks.change({"tipo": piece.transition, "dur": self.transition["dur"]}, rate)
-                p.changes[piece.f0] = (kind, min(piece.frames, frames))
+                p.changes[piece.f0] = (kind, min(piece.window, frames))
             if piece.source is None or piece.moment is not None:
                 continue
             options = {**self.sources[piece.source], **(self.spans[piece.span] if piece.span is not None else {})}
@@ -218,24 +257,29 @@ class Video(Base):
             p.clips.append(self._clip(path, piece.f0, piece.f1, shown, rest, src=piece.src, layer=BOTTOM,
                                       name=piece.source))
             if options.get("credito"):
-                self._credit(p, options["credito"], piece.f0, piece.f1, low)
+                p.clips += tracks.credit(self, options["credito"], p.clips[-1])
             if options.get("audio") and media.probe(path).audio:
                 p.sounds.append(Sound(path, piece.f0 / rate, piece.frames / rate, "abajo", piece.src,
                                       tracks.speed_of(options), **tracks.sound_options(heard(options["audio"]), self.lufs)))
 
         for m, options in zip(tl.moments, self.moments):
+            got = tracks.said(self, options, m.path, m.src, m.dur, m.speed)
             if m.video != "ninguno":
                 whole = m.video == "completa"
                 p.clips.append(self._clip(m.path, m.f0, m.f1, look(options), full if whole else rest, src=m.src,
                                           layer=FULL_MOMENT if whole else BOTTOM, name=os.path.basename(m.path)))
+                clip = p.clips[-1]
                 if options.get("credito"):
-                    self._credit(p, options["credito"], m.f0, m.f1, low)
+                    p.clips += tracks.credit(self, options["credito"], clip)
+                p.clips += tracks.subtitles(self, options, got, clip)
             if options.get("audio") is not False and media.probe(m.path).audio:
                 p.sounds.append(Sound(m.path, m.f0 / rate, m.dur, "momentos", m.src, m.speed, **tracks.sound_options(
                     {**MOMENT, **heard(options.get("audio"))}, self.lufs)))
+                p.sounds[-1].dips += got.dips
 
         for v in tl.voice:
             own = tracks.sound_options(self.voice_options[v["path"]], self.lufs)
+            own["dips"] = [(a - v["src0"], b - v["src0"], left) for a, b, left in own.get("dips", [])]
             if values.animated(own.get("volume")):           # seconds of the file, not of this part of it
                 own["volume"] = [(t - v["src0"], x, e) for t, x, e in own["volume"]]
             p.sounds.append(Sound(v["path"], v["at"], v["src1"] - v["src0"], "voz", v["src0"], **own))

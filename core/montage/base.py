@@ -14,7 +14,7 @@ from modules.formats.timeline import slug
 
 CANVAS = {"ancho": 1080, "alto": 1920, "fondo": "black"}
 KEYS = {"tipo", "nombre", "fps", "lufs", "salida", "preview", "trabajo", "musica", "ducking", "qa", "pistas",
-        "lienzo", "master", "video", "vista_previa", "transiciones"}
+        "lienzo", "master", "video", "vista_previa", "transiciones", "credito", "subtitulos"}
 
 
 def read(path: str, what: str):
@@ -60,6 +60,7 @@ class Base:
         self.canvas = (int(canvas["ancho"]) // 2 * 2, int(canvas["alto"]) // 2 * 2)
         self.background = canvas["fondo"]
         self.marks: dict[str, tuple[float, float]] = {}      # id → final seconds, for the anchors of `pistas`
+        self.heard: list[tuple[str, list]] = []              # (clip, its automatic subtitles)
 
     # -- paths ---------------------------------------------------------------
     def path(self, p: str) -> str:

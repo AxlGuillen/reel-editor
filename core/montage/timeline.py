@@ -47,6 +47,7 @@ class Slide:
     f0: int
     f1: int
     full: bool
+    skip: int = 0          # frames of it already gone when it comes back after a clip
 
 
 @dataclass
@@ -73,6 +74,7 @@ class Piece:
     moment: int | None = None
     span: int | None = None        # position in `tramos` of the bottom video
     transition: str | None = None
+    window: int = 0                # frames the transition has before something else changes
 
     @property
     def frames(self) -> int:
@@ -120,6 +122,75 @@ def place_voice(files: list[dict]) -> list[Voice]:
     return out
 
 
+def sequence(blocks: list[dict], gap: float) -> tuple[list[dict], dict[str, float], float]:
+    """Voice parts and clips one after another with `gap` s between them.
+
+    blocks: [{"clip": bool, "dur": seconds (of a voice), "part": its name}]. A clip takes no voice
+    time: it only pauses it. Returns (blocks with "at", their voice second; {part: second where it
+    starts}; voice second of the end)."""
+    t, out, parts = 0.0, [], {}
+    for b in blocks:
+        # A hair later, so that what starts with a voice goes after the clip that has no gap before it.
+        parts.setdefault(b["part"], t if b["clip"] else t + 1e-6)
+        out.append({**b, "at": t})
+        t += gap + (0.0 if b["clip"] else b["dur"])
+    return out, parts, t - gap if blocks else 0.0
+
+
+def part_times(times: dict, parts: dict[str, float]) -> list[tuple[str, float]]:
+    """{part: [[slide, second of the part], ...]} → [(slide, voice second)]."""
+    lost = [p for p, slides in times.items() if slides and p not in parts]
+    if lost:
+        raise SpecError(f"laminas.tiempos: no hay ninguna parte '{', '.join(lost)}' "
+                        f"(las que hay: {', '.join(parts) or 'ninguna'}).")
+    return [(str(lid), parts[p] + float(s)) for p, slides in times.items() for lid, s in slides]
+
+
+def under_clips(slides: list[Slide], ms: list[Moment], rest: str | None) -> list[Slide]:
+    """A full-screen slide leaves room to a clip that goes below: meanwhile, the resting slide."""
+    out = []
+    for s in slides:
+        a = s.f0
+        for m in ms:
+            if not (s.full and rest and m.video == "abajo" and m.f0 < s.f1 and m.f1 > a):
+                continue
+            if m.f0 > a:
+                out.append(Slide(s.id, a, m.f0, True, a - s.f0))
+            a = min(m.f1, s.f1)
+            out.append(Slide(rest, max(m.f0, s.f0), a, False))
+        if a < s.f1:
+            out.append(Slide(s.id, a, s.f1, s.full, a - s.f0))
+    return out
+
+
+class Playlist:
+    """The continuous bottom video: one file or several in a row. It only advances while it is seen."""
+
+    def __init__(self, items: list[dict], loop: bool, fps: float):
+        self.fps, self.loop, self.k, self.pos = fps, loop, 0, 0
+        self.items = [{**i, "desde": float(i.get("desde", 0.0)), "velocidad": float(i.get("velocidad", 1.0))} for i in items]
+        for i in self.items:
+            end = i.get("hasta")
+            i["frames"] = None if end is None else round((float(end) - i["desde"]) / i["velocidad"] * fps)
+            if i["frames"] is not None and i["frames"] < 1:
+                raise SpecError(f"abajo: un tramo de '{i['source']}' no dura nada.")
+
+    def take(self, n: int) -> list[tuple[str, float, float, int]]:
+        """The next n frames: [(source, second, speed, frames)]."""
+        out = []
+        while n > 0:
+            i = self.items[self.k]
+            last = self.k == len(self.items) - 1 and not self.loop
+            left = n if last or i["frames"] is None else i["frames"] - self.pos
+            run = min(n, left)
+            out.append((i["source"], i["desde"] + self.pos / self.fps * i["velocidad"], i["velocidad"], run))
+            self.pos += run
+            n -= run
+            if run == left and not last and i["frames"] is not None:
+                self.k, self.pos = (self.k + 1) % len(self.items), 0
+        return out
+
+
 def slide_starts(times: list, cuts: dict | None = None, rest: str | None = None) -> list[tuple[str, float]]:
     """[(slide id, voice second it comes in)], with the `cortes` applied and the
     resting slide filling the beginning if nothing starts at 0."""
@@ -163,16 +234,20 @@ def anchor(where, starts: list[tuple[str, float]], offset: float = 0.0) -> float
 
 def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], full_ids: set[str],
           bottom: dict | None, durations: dict[str, float], moments: list[dict] | None = None, tail: float = 0.0,
-          transition: dict | None = None, length: float | None = None) -> Timeline:
+          transition: dict | None = None, length: float | None = None, rest: str | None = None,
+          voice_end: float | None = None) -> Timeline:
     """The whole montage.
 
     bottom: {"continuo": {"source", "desde"}} (it stops while a full screen is on and goes on
-    from there) or {"tramos": [{"source", "en", "offset", "desde"}]} (anchored in time: each
+    from there; it may be a list that plays in a row, with "hasta" and "bucle") or {"tramos": [{"source", "en", "offset", "desde"}]} (anchored in time: each
     span runs from its anchor to the next one, covered or not). Both accept "velocidad".
     length: the video lasts this instead of voice + moments + tail.
+    rest: the slide under a clip that goes below when the current one is full screen.
+    voice_end: where the voice time ends, if it is not with the last voice.
     durations: {source key or moment path: seconds}. Raises SpecError."""
     F = lambda t: int(round(t * fps))
-    voice_end = voices[-1].end if voices else 0.0
+    if voice_end is None:
+        voice_end = voices[-1].end if voices else 0.0
     bottom = bottom or {}
 
     ms: list[Moment] = []
@@ -180,8 +255,8 @@ def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], ful
         at = anchor(m["en"], starts, float(m.get("offset", 0.0)))
         if not -0.001 <= at <= voice_end + 0.001:
             raise SpecError(f"Momento en {at:.2f} s: fuera de la voz ({voice_end:.2f} s).")
-        dur = F(float(m["dur"])) / fps
-        if dur <= 0:
+        dur = float(m["dur"])
+        if F(dur) <= 0:
             raise SpecError("Un momento no dura nada.")
         ms.append(Moment(m["path"], at, float(m.get("desde", 0.0)), dur, m.get("video", "abajo"),
                          float(m.get("velocidad", 1.0))))
@@ -189,7 +264,7 @@ def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], ful
     before = 0.0
     for m in ms:
         m.f0 = F(m.at + before)
-        m.f1 = m.f0 + F(m.dur)
+        m.f1 = F(m.at + before + m.dur)
         before += m.dur
         need = m.src + m.dur * m.speed
         if m.path in durations and need > durations[m.path] + SPAN_TOLERANCE_S:
@@ -205,6 +280,7 @@ def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], ful
         if f1 <= f0 or f0 >= total:
             raise SpecError(f"La lámina '{lid}' (en {f0 / fps:.2f} s) no dura nada.")
         slides.append(Slide(lid, f0, f1, lid in full_ids))
+    slides = under_clips(slides, ms, rest)
 
     used: dict[str, float] = {}
     spans: list[Span] = []
@@ -231,40 +307,52 @@ def build(*, fps: int, voices: list[Voice], starts: list[tuple[str, float]], ful
         cuts |= {x.f0, x.f1}
     cuts = sorted(c for c in cuts if 0 <= c <= total)
     pieces: list[Piece] = []
-    pos = 0                                                   # frames of the continuous bottom
+    playlist = None
+    if "continuo" in bottom:
+        c = bottom["continuo"]
+        playlist = Playlist(c if isinstance(c, list) else [c], bool(bottom.get("bucle")), fps)
     for a, b in zip(cuts, cuts[1:]):
         sl = next((s for s in slides if s.f0 <= a < s.f1), Slide("", a, b, False))
         mi = next((i for i, m in enumerate(ms) if m.f0 <= a < m.f1), None)
         m = ms[mi] if mi is not None else None
         full, source, src, moment, span = sl.full, None, 0.0, None, None
+        skip = a - sl.f0 + sl.skip
         if m and m.video == "completa":
             full, source, src, moment = True, m.path, m.src + (a - m.f0) / fps * m.speed, mi
         elif m and m.video == "abajo":
             if sl.full:
                 raise SpecError(f"Momento sobre la lámina completa '{sl.id}': abajo no se vería "
-                                "(usa video completa o ninguno).")
+                                "(usa video completa o ninguno, o di cuál es «laminas.reposo»).")
             source, src, moment = m.path, m.src + (a - m.f0) / fps * m.speed, mi
         elif not full and bottom:
             if "tramos" in bottom:
                 sp = next(s for s in spans if s.f0 <= a < s.f1)
                 source, src, span = sp.source, sp.src + (a - sp.f0) / fps * sp.speed, sp.item
             else:
-                c = bottom["continuo"]
-                speed = float(c.get("velocidad", 1.0))
-                source, src = c["source"], float(c.get("desde", 0.0)) + pos / fps * speed
-                pos += b - a
-                used[source] = src + (b - a) / fps * speed
-        pieces.append(Piece(a, b, sl.id, a - sl.f0, full, source, src, moment, span))
+                at = a
+                for source, src, speed, n in playlist.take(b - a):
+                    pieces.append(Piece(at, at + n, sl.id, skip + at - a, full, source, src, None, None))
+                    pieces[-1].window = b - at if at == a else 0
+                    used[source] = max(used.get(source, 0.0), src + n / fps * speed)
+                    at += n
+                continue
+        pieces.append(Piece(a, b, sl.id, skip, full, source, src, moment, span, window=b - a))
 
-    if "continuo" in bottom:
-        key = bottom["continuo"]["source"]
-        if used.get(key, 0.0) > durations[key] + SPAN_TOLERANCE_S:
-            raise SpecError(f"abajo: el video necesita {used[key]:.2f} s de '{key}' y dura {durations[key]:.2f} s.")
+    for i in playlist.items if playlist else []:
+        key, end = i["source"], i.get("hasta")
+        has = durations[key] if end is None else min(durations[key], float(end))
+        if used.get(key, 0.0) > has + SPAN_TOLERANCE_S:
+            raise SpecError(f"abajo: el video necesita {used[key]:.2f} s de '{key}' y dura {has:.2f} s.")
 
     if transition:
+        whole = lambda p: (p.slide, p.moment if p.source else None)      # what fills the canvas
         for prev, p in zip(pieces, pieces[1:]):
+            if not p.window or p.window < F(float(transition.get("minimo") or 0)):
+                continue
             if prev.full != p.full:
                 p.transition = transition["entrada" if p.full else "salida"]
+            elif p.full and whole(prev) != whole(p):
+                p.transition = transition.get("entre")
 
     out_voice: list[dict] = []
     for v in voices:
