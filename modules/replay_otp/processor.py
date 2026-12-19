@@ -249,10 +249,11 @@ def record(params: ReplayOtpParams, job_id: str, log=None) -> dict:
         candidates = keys.candidate_keys(players, summ["champion"], riot_name, team)
 
         # The key that really locks on him, measured against the timeline
-        # (positions once a minute): the frame nearest the first stretch and the next.
+        # (positions once a minute): the six frames nearest the first stretch (a support
+        # stands on top of her ADC in lane, so early frames can be ambiguous).
         first = plan.sample_window(wins, params.sample_s) if params.sample else wins[0]
         frames_s = sorted((f["timestamp"] / 1000 for f in timeline.get("frames", []) if f["timestamp"] > 60000),
-                          key=lambda t: abs(t - first["start"]))[:2]
+                          key=lambda t: abs(t - first["start"]))[:6]
         try:
             key, lock = find_key(candidates, params.zoom, frames_s, offset, timeline, pid, log)
         except RuntimeError:
