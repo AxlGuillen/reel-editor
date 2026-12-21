@@ -49,7 +49,7 @@ reel-editor/
 │   ├── watermark/              ← Texto + marca PNG sobre un video vertical
 │   ├── subtitles/              ← Subtítulos karaoke (faster-whisper), en 2 fases
 │   ├── insert/                 ← Insertar mini-clips en marcadores (corte / progresivo / PiP)
-│   ├── downloader/             ← Descargar assets (YouTube/TikTok/IG) con yt-dlp
+│   ├── downloader/             ← Descargar assets (YouTube/TikTok/IG) con yt-dlp; lote de un creador (batch.py)
 │   ├── audio_merge/            ← Unir varios audios + capar pausas
 │   ├── assets/                 ← CRUD de watermarks + fuente (blueprint, no procesa video)
 │   ├── library/                ← Librería de clips: lista la carpeta local de capturas (sin upload)
@@ -279,6 +279,25 @@ DELETE /api/downloader/cookies   → lo borra
 ```
 
 Para que YouTube entregue formatos de video hace falta además un **runtime de JS** (node/deno) y el paquete `yt-dlp-ejs`; sin eso solo ofrece imágenes.
+
+**Lote de un creador** (`batch.py`, desde el 21/12; para la wiki de fans de @juve3dstudio). Tres pasos que también sirven sueltos:
+- **Listar** un perfil (TikTok; un canal de YouTube también, aunque sin fecha en el listado plano; Instagram suele pedir login) con filtro de fechas `desde`/`hasta` (AAAA-MM-DD, la fecha local de publicación) → `manifiesto.json` y `manifiesto.csv` (id, url, fecha, duración, descripción, hashtags, vistas). Pausa de 1,5 s entre páginas y reintento con espera creciente si TikTok responde 429 (pasó el 21/12, justo después de otro listado del mismo perfil).
+- **Bajar** el manifiesto, una carpeta o un `.txt` de links, uno por uno: solo audio (mp3, el que se usa) o video; **pausa al azar** entre descargas (8–20 s por omisión); un 403/429 o un timeout se reintenta después de 30, 60 y 120 s, y con **3 videos seguidos bloqueados el lote se frena** (seguir solo empeora el bloqueo). `descargados.txt` guarda los ids bajados: correrlo otra vez **retoma donde quedó**. Al final, `reporte.json` (la última corrida; cada una queda además en `reportes/`): bajados, ya estaban, fallidos (con motivo `blocked`/`gone`/`restricted`/`transient`/`other` y código), bloqueos 403/429, pausas y tiempos.
+- **Transcribir** (opcional, con el modo audio) con el faster-whisper de `subtitles` (`transcribe`, que toma el turno `whisper` de `core/scheduler`): `transcripciones/<id>.json` (segmentos con palabras y tiempos) y `.txt` (`[m:ss]` por frase). Lo ya transcrito se salta.
+- **Carpeta por creador**, persistente: `config.BATCH_FOLDER/<creador>/` (`~/Videos/ReelForge/Lotes`, env `REELFORGE_BATCH_FOLDER`), fuera de `downloads/` a propósito.
+- **Sin cookies de ninguna cuenta**: los perfiles públicos de TikTok no las necesitan. Con `curl_cffi` en el venv, yt-dlp usa la impersonación de navegador que TikTok espera.
+
+```
+python -m modules.downloader lote listar <perfil> [--desde AAAA-MM-DD] [--hasta AAAA-MM-DD] [--limite N]
+python -m modules.downloader lote bajar <manifiesto.json | carpeta | links.txt> [--solo N] [--modo audio|video]
+        [--calidad 192] [--pausa 8-20] [--transcribir] [--idioma es] [--modelo large-v3-turbo]
+python -m modules.downloader lote transcribir <carpeta>
+POST /api/downloader/batch/process  JSON {url | manifest | urls, since, until, limit, mode, quality, pause_min,
+        pause_max, transcribe, language, model, only_list} → 202 {job_id}
+GET  /api/downloader/batch/status/<id>  → {status, progress, stage, counts, folder, manifest, result (el reporte)}
+POST /api/downloader/batch/stop/<id>    → se detiene entre dos videos
+```
+La UI es el panel «Lote de un creador» debajo del Downloader. Tests: `tests/downloader/` (sin red: descargas falsas).
 
 ### 7. audio_merge — `/api/audio-merge`
 
@@ -977,6 +996,7 @@ PRESENTATIONS_URL                  # el servidor local de Presentations (env REE
 PASARELA_CACHE                     # cache/pasarela/: bases verticales por huella, transcripciones, tramos de banda, reportes
 INSIGHTS_DB                        # la base de Insights Capture, SOLO lectura y sobre una copia (env REELFORGE_INSIGHTS_DB)
 HIGHLIGHTS_FOLDER                  # los highlights sueltos, PERSISTENTE (env REELFORGE_HIGHLIGHTS_FOLDER, ~/Videos/ReelForge/Highlights)
+BATCH_FOLDER                       # los lotes del downloader, uno por creador, PERSISTENTE (env REELFORGE_BATCH_FOLDER, ~/Videos/ReelForge/Lotes)
 CLAUDE_TEMP_FOLDER                 # %LOCALAPPDATA%\Temp\claude: la vista Almacenamiento solo lo mide
 STORAGE_PROTECTED                  # lo que Almacenamiento nunca lista ni borra (por nombre); STORAGE_PROTECTED_ROOTS (carpetas)
 FORMATS_FOLDER / FORMATS_CACHE     # assets/formats (recetas, marcas) y cache/formats (trabajos de cada render)
