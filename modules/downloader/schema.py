@@ -61,3 +61,73 @@ class DownloaderParams:
             )
 
         return cls(url=url, format=fmt, quality=quality, cookies_browser=browser)
+
+
+# ---------------------------------------------------------------- batch (lote)
+@dataclass
+class BatchParams:
+    """A batch: a profile to list (url), a manifest already listed or a list of URLs."""
+    url: str = ""
+    manifest: str = ""
+    urls: list | None = None
+    creator: str = ""
+    since: str | None = None
+    until: str | None = None
+    limit: int | None = None
+    mode: str = "audio"
+    quality: str = DEFAULT_AUDIO_QUALITY
+    pause_min: float = 8.0
+    pause_max: float = 20.0
+    transcribe: bool = False
+    language: str = "es"
+    model: str = "large-v3-turbo"
+    only_list: bool = False
+
+    @classmethod
+    def from_json(cls, data: dict) -> "BatchParams":
+        import os
+        from modules.downloader.batch import parse_day
+        data = data or {}
+        url = str(data.get("url") or "").strip()
+        manifest = str(data.get("manifest") or "").strip()
+        urls = data.get("urls")
+        if isinstance(urls, str):
+            urls = urls.splitlines()
+        urls = [u.strip() for u in (urls or []) if str(u).strip()]
+        if sum(bool(x) for x in (url, manifest, urls)) != 1:
+            raise ValueError("Pasa UNA fuente: el link del perfil (url), un manifiesto o una lista de links.")
+        if url and not url.startswith(("http://", "https://")):
+            raise ValueError("El link del perfil debe empezar con http:// o https://")
+        if manifest and not os.path.isfile(manifest):
+            raise ValueError(f"No existe el manifiesto: {manifest}")
+        for u in urls:
+            if not u.startswith(("http://", "https://")):
+                raise ValueError(f"Link inválido en la lista: {u!r}")
+        mode = str(data.get("mode") or "audio").lower()
+        if mode not in ("audio", "video"):
+            raise ValueError("mode debe ser 'audio' o 'video'.")
+        quality = str(data.get("quality") or (DEFAULT_AUDIO_QUALITY if mode == "audio" else DEFAULT_VIDEO_QUALITY))
+        if quality not in (AUDIO_QUALITIES if mode == "audio" else VIDEO_QUALITIES):
+            raise ValueError(f"Calidad inválida para {mode}: {quality!r}.")
+        limit = data.get("limit")
+        limit = int(limit) if limit not in (None, "", 0, "0") else None
+        if limit is not None and limit < 1:
+            raise ValueError("limit debe ser 1 o más.")
+        try:
+            pmin, pmax = float(data.get("pause_min", 8)), float(data.get("pause_max", 20))
+        except (TypeError, ValueError):
+            raise ValueError("Las pausas van en segundos (números).")
+        if not 0 <= pmin <= pmax <= 600:
+            raise ValueError("Pausas inválidas: 0 ≤ mínima ≤ máxima ≤ 600 s.")
+        since, until = parse_day(data.get("since")), parse_day(data.get("until"))
+        if since and until and since > until:
+            raise ValueError("La fecha 'desde' es posterior a 'hasta'.")
+        truthy = lambda v: str(v).lower() in ("1", "true", "on", "yes", "si", "sí")  # noqa: E731
+        transcribe = truthy(data.get("transcribe", False))
+        if transcribe and mode != "audio":
+            raise ValueError("La transcripción por lote va con el modo audio.")
+        return cls(url=url, manifest=manifest, urls=urls or None, creator=str(data.get("creator") or ""),
+                   since=since, until=until, limit=limit, mode=mode, quality=quality,
+                   pause_min=pmin, pause_max=pmax, transcribe=transcribe,
+                   language=str(data.get("language") or "es"), model=str(data.get("model") or "large-v3-turbo"),
+                   only_list=truthy(data.get("only_list", False)))

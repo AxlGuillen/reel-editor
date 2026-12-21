@@ -104,6 +104,12 @@ INSIGHTS_DB = os.environ.get("REELFORGE_INSIGHTS_DB") or os.path.join(
 # Where a highlight generated on its own goes. Override: REELFORGE_HIGHLIGHTS_FOLDER.
 HIGHLIGHTS_FOLDER = os.environ.get("REELFORGE_HIGHLIGHTS_FOLDER") or os.path.join(
     os.path.expanduser("~"), "Videos", "ReelForge", "Highlights")
+# Batch downloads of a creator (modules/downloader/batch.py), PERSISTENT: one folder per
+# creator with its manifest, audio/, video/, transcripciones/ and the report. Outside
+# downloads/ on purpose: a batch of hundreds of audios and transcripts is not temporary.
+# Override: REELFORGE_BATCH_FOLDER.
+BATCH_FOLDER = os.environ.get("REELFORGE_BATCH_FOLDER") or os.path.join(
+    os.path.expanduser("~"), "Videos", "ReelForge", "Lotes")
 
 # Fixed formats (modules/formats): the recipes, brands and card templates are persistent
 # and versioned (assets/formats); the work folders of each render are temporary.
