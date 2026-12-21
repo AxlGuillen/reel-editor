@@ -79,3 +79,34 @@
   <p id="dl-error-msg"></p>
   <button id="dl-error-reset-btn" class="btn-secondary">Reintentar</button>
 </div>
+
+<!-- Lote: listar un perfil y bajarlo despacio (modules/downloader/batch.py) -->
+<section class="card dl-batch">
+  <h2 class="dl-batch-title">Lote de un creador</h2>
+  <p class="dl-note">Lista el perfil, guarda un manifiesto y baja uno por uno con pausas al azar.
+    Retoma donde quedó si lo vuelves a correr. Sin cookies de ninguna cuenta.</p>
+  <label class="control">
+    <span>Link del perfil</span>
+    <input type="url" id="dlb-url" class="dl-url" placeholder="https://www.tiktok.com/@creador">
+  </label>
+  <div class="dl-row">
+    <label class="dl-field"><span class="dl-label">Desde</span><input type="date" id="dlb-since"></label>
+    <label class="dl-field"><span class="dl-label">Hasta</span><input type="date" id="dlb-until"></label>
+    <label class="dl-field"><span class="dl-label">Solo los primeros</span><input type="number" id="dlb-limit" min="1" placeholder="todos"></label>
+    <label class="dl-field"><span class="dl-label">Pausa (s)</span><input type="text" id="dlb-pause" value="8-20"></label>
+    <label class="dl-field dl-quality-field"><span class="dl-label">Modo</span>
+      <select id="dlb-mode"><option value="audio" selected>Solo audio (mp3)</option><option value="video">Video (mp4)</option></select>
+    </label>
+  </div>
+  <label class="dl-check"><input type="checkbox" id="dlb-transcribe"> Transcribir al terminar (Whisper)</label>
+  <div class="dl-row">
+    <button id="dlb-list-btn" class="btn-secondary">Solo listar</button>
+    <button id="dlb-run-btn" class="btn-primary">Listar y bajar</button>
+    <button id="dlb-stop-btn" class="btn-secondary hidden">Detener</button>
+  </div>
+  <div id="dlb-progress" class="hidden">
+    <div class="progress-bar"><div id="dlb-fill"></div></div>
+    <p id="dlb-label" class="dl-note"></p>
+  </div>
+  <pre id="dlb-report" class="dlb-report hidden"></pre>
+</section>

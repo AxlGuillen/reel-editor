@@ -2096,3 +2096,13 @@ a:focus:not(:focus-visible) { outline: none; }
 .fx-problems { margin-top: 14px; white-space: pre-wrap; color: var(--err); font-family: var(--font-mono); font-size: 12.5px; }
 .fx-video { width: min(360px, 100%); aspect-ratio: 9 / 16; background: #000; border-radius: var(--r-md); display: block; margin: 10px 0; }
 .fx-manifest pre { max-height: 50vh; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; }
+
+/* downloader: lote */
+.dl-batch-title { margin: 0 0 6px; font-size: 1.05rem; }
+.dl-batch input[type="date"], .dl-batch input[type="number"], .dl-batch input[type="text"], #dlb-mode {
+  background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+}
+.dl-check { display: flex; gap: 8px; align-items: center; margin: 12px 0; font-size: .9rem; color: var(--muted); }
+.dl-batch .dl-row .btn-primary, .dl-batch .dl-row .btn-secondary { width: auto; margin: 0; }
+.dlb-report { font-family: var(--font-mono); font-size: .78rem; white-space: pre-wrap; color: var(--muted);
+  max-height: 320px; overflow: auto; margin: 12px 0 0; }

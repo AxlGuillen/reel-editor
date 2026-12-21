@@ -184,3 +184,67 @@ el("dl-error-reset-btn").addEventListener("click", () => {
   dlErrorWrap.classList.add("hidden");
 });
 })();
+
+// --- Lote de un creador (/api/downloader/batch) ---
+(function () {
+  const B = "/api/downloader/batch";
+  const $ = (id) => document.getElementById(id);
+  const prog = $("dlb-progress"), fill = $("dlb-fill"), label = $("dlb-label"), out = $("dlb-report");
+  const stopBtn = $("dlb-stop-btn");
+  let current = null;
+
+  function body(onlyList) {
+    const [pmin, pmax] = ($("dlb-pause").value || "8-20").split("-").map(Number);
+    return {
+      url: $("dlb-url").value.trim(), since: $("dlb-since").value || null, until: $("dlb-until").value || null,
+      limit: $("dlb-limit").value || null, mode: $("dlb-mode").value, pause_min: pmin,
+      pause_max: isNaN(pmax) ? pmin : pmax, transcribe: $("dlb-transcribe").checked, only_list: onlyList,
+    };
+  }
+
+  function summary(st) {
+    const r = st.result || {};
+    if (r.videos !== undefined) {
+      return `${r.creador}: ${r.videos} videos\nManifiesto: ${st.manifest}\n` +
+        (r.primeros || []).map((v) => `  ${v.fecha}  ${v.duracion || "?"} s  ${v.id}  ${(v.descripcion || "").slice(0, 60)}`).join("\n");
+    }
+    const lines = [`Carpeta: ${r.carpeta}`, `Bajados: ${(r.ok || []).length} · ya estaban: ${(r.saltados || []).length} · fallaron: ${(r.fallidos || []).length}`,
+      `Tiempo: ${r.segundos} s (pausas ${r.pausas_s} s) · bloqueos 403: ${r.bloqueos?.["403"]} · 429: ${r.bloqueos?.["429"]}`];
+    if (r.detenido) lines.push(`Detenido: ${r.detenido}`);
+    (r.fallidos || []).forEach((f) => lines.push(`  ✗ ${f.id}: ${f.motivo} ${f.codigo || ""}`));
+    if (r.transcripcion) lines.push(`Transcritos: ${r.transcripcion.ok.length} (fallaron ${r.transcripcion.fallidos.length})`);
+    return lines.join("\n");
+  }
+
+  async function poll() {
+    if (!current) return;
+    const st = await fetch(`${B}/status/${current}`).then((r) => r.json());
+    fill.style.width = `${st.progress || 0}%`;
+    const c = st.counts ? ` · ok ${st.counts.ok}, fallidos ${st.counts.fallidos}, ya estaban ${st.counts.saltados}` : "";
+    label.textContent = (st.stage || st.status) + c;
+    if (st.status === "done" || st.status === "error") {
+      stopBtn.classList.add("hidden");
+      out.classList.remove("hidden");
+      out.textContent = st.status === "error" ? st.error : summary(st);
+      current = null;
+      return;
+    }
+    setTimeout(poll, 1500);
+  }
+
+  async function start(onlyList) {
+    out.classList.add("hidden");
+    const r = await fetch(`${B}/process`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body(onlyList)) });
+    const data = await r.json();
+    if (!r.ok) { out.classList.remove("hidden"); out.textContent = data.error; return; }
+    current = data.job_id;
+    prog.classList.remove("hidden");
+    if (!onlyList) stopBtn.classList.remove("hidden");
+    poll();
+  }
+
+  $("dlb-list-btn").addEventListener("click", () => start(true));
+  $("dlb-run-btn").addEventListener("click", () => start(false));
+  stopBtn.addEventListener("click", () => current && fetch(`${B}/stop/${current}`, { method: "POST" }));
+})();
